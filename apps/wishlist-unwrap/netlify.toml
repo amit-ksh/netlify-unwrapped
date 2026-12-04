@@ -4,7 +4,8 @@
 [build]
   # Runs from the repo root (base dir unset). Per monorepo docs, `publish` is relative to
   # the base directory, hence the full path.
-  command = "pnpm --filter wishlist-unwrap build"
+  # stage-migrations: monorepo workaround, see scripts/stage-migrations.mjs
+  command = "pnpm --filter wishlist-unwrap build && node apps/wishlist-unwrap/scripts/stage-migrations.mjs"
   publish = "apps/wishlist-unwrap/dist"
 
 [build.environment]
