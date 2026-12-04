@@ -1,0 +1,32 @@
+@import "tailwindcss";
+@import "@unwrapped/ui/tokens.css";
+@source "../../../packages/ui/src";
+
+/* The handwritten message card shown under an opened gift. */
+.uw-note {
+  position: relative;
+  padding: 0.9rem 1rem 0.7rem;
+  background: #fffbe8;
+  border-radius: 4px;
+  box-shadow: var(--uw-shadow-sm);
+  transform: rotate(-1.2deg);
+  background-image: repeating-linear-gradient(transparent 0 1.7rem, rgb(179 38 62 / 0.12) 1.7rem calc(1.7rem + 1px));
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.uw-note::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 54px;
+  height: 18px;
+  transform: translateX(-50%) rotate(2deg);
+  background: rgb(217 164 65 / 0.55);
+}
+
+.uw-fade-up { animation: uw-fade-up 0.5s ease 0.45s both; }
+@keyframes uw-fade-up { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) {
+  .uw-fade-up { animation: uw-fade 0.4s ease 0.2s both; }
+}

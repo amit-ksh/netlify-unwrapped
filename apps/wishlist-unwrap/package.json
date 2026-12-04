@@ -9,7 +9,7 @@
     "dev": "node scripts/embed-shell.mjs --if-missing && netlify dev",
     "build": "vite build && node scripts/embed-shell.mjs",
     "typecheck": "node scripts/embed-shell.mjs --if-missing && tsc -p . && tsc -p netlify/server",
-    "test": "echo \"no tests yet\""
+    "test": "node scripts/embed-shell.mjs --if-missing && vitest run --pool=threads"
   },
   "dependencies": {
     "@netlify/database": "^2.0.4",
