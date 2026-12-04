@@ -1,0 +1,42 @@
+# Package directory for the Netlify site is apps/wishlist-unwrap (set in the Netlify UI;
+# the base directory stays unset = repo root, so install/build run from the root).
+
+[build]
+  # Runs from the repo root (base dir unset). Per monorepo docs, `publish` is relative to
+  # the base directory, hence the full path.
+  command = "pnpm --filter wishlist-unwrap build"
+  publish = "apps/wishlist-unwrap/dist"
+
+[build.environment]
+  NODE_VERSION = "24"   # Netlify Server requires Node 24+ at build and runtime.
+
+# SPA deep links. A blanket `/* /index.html 200` would run BEFORE the server and swallow
+# /api/*, so only list the frontend's own prefixes. Anything else that reaches the server
+# falls through to the Hono catch-all in netlify/server/index.ts.
+[[redirects]]
+  from = "/l/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/m/*"
+  to = "/index.html"
+  status = 200
+
+# UNVERIFIED (docs silent): that `publish` is resolved from the repo root when a package
+# directory is set; that the server in <package dir>/netlify/server and migrations in
+# <package dir>/netlify/database/migrations are found in a monorepo.
+
+# `netlify dev` puts the server in front of any proxied dev server (Vite's /src, /@vite
+# requests would hit the server's SPA catch-all), so dev serves the built `dist` statically
+# and rebuilds on change instead of proxying Vite's HMR server.
+[dev]
+  framework = "#static"
+  command = "pnpm --filter wishlist-unwrap exec vite build --watch"
+  publish = "dist"
+
+# Local-only: the CLI resolves the default migrations dir from the repo root in a monorepo,
+# so point `netlify database migrations apply` at this package. Scoped to the `dev` context
+# so it cannot affect deploys.
+[context.dev.db.migrations]
+  path = "netlify/database/migrations"

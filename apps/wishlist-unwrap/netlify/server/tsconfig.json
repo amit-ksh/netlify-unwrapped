@@ -1,0 +1,5 @@
+{
+  "extends": "@unwrapped/tsconfig/server.json",
+  "compilerOptions": { "allowImportingTsExtensions": true },
+  "include": ["."]
+}

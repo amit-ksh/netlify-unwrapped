@@ -1,0 +1,7 @@
+node_modules
+dist
+.netlify
+.env*
+*.tsbuildinfo
+apps/wishlist-unwrap/netlify/server/spa-shell.ts
+.dev.log
