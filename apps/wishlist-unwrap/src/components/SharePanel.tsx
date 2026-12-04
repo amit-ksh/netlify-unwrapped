@@ -14,7 +14,7 @@ export function SharePanel({ slug, ownerName, title }: { slug: string; ownerName
     <Card className="flex flex-col gap-3">
       <h2 className="text-xl">Share with your people</h2>
       <p className="text-sm text-ink-soft">Anyone with this link can claim gifts. They can't see your list's secrets, and you won't see theirs.</p>
-      <input readOnly aria-label="Share link" value={link} onFocus={(e) => e.target.select()} className="uw-input" />
+      <textarea readOnly aria-label="Share link" value={link} onFocus={(e) => e.target.select()} className="uw-input uw-share-link" />
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => void copy()}>Copy link</Button>
         {canShare && (

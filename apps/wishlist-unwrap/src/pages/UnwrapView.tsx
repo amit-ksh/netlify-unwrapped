@@ -29,7 +29,7 @@ function Caption({ item }: { item: OwnerItemUnwrapped }) {
         <>
           <Badge tone="mine">from {gift.giverName}</Badge>
           {gift.message && (
-            <blockquote className="uw-note m-0 mt-3 w-full">
+            <blockquote className="uw-note m-0 mt-3">
               <span className="font-hand text-xl leading-tight sm:text-2xl">{gift.message}</span>
               <cite className="mt-1 block font-hand text-lg not-italic text-cranberry">— {gift.giverName}</cite>
             </blockquote>

@@ -2,9 +2,27 @@
 @import "@unwrapped/ui/tokens.css";
 @source "../../../packages/ui/src";
 
+html, body { overflow-x: clip; } /* safety net: never scroll sideways */
+
+/* Share link: monospace, wraps instead of truncating. */
+textarea.uw-share-link {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  word-break: break-all;
+  resize: none;
+  field-sizing: content;
+  min-height: 46px; /* beats textarea.uw-input */
+}
+
 /* The handwritten message card shown under an opened gift. */
 .uw-note {
   position: relative;
+  box-sizing: border-box;
+  width: calc(100% - 1rem); /* inset so the tilted corners stay inside the cell */
+  max-width: calc(100% - 1rem);
+  min-width: 0;
+  margin-inline: auto;
   padding: 0.9rem 1rem 0.7rem;
   background: #fffbe8;
   border-radius: 4px;
