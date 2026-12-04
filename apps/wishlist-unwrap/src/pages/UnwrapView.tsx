@@ -37,7 +37,7 @@ function Caption({ item }: { item: OwnerItemUnwrapped }) {
           )}
         </>
       ) : (
-        <Badge tone="taken">Still up for grabs</Badge>
+        <Badge tone="taken">Unclaimed</Badge>
       )}
     </div>
   );
@@ -88,9 +88,9 @@ export function UnwrapView() {
 
   const thankEveryone = async () => {
     const names = [...new Set(items.flatMap((i) => (i.gift ? [i.gift.giverName] : [])))];
-    if (!names.length) return toast("Nobody has claimed a gift yet.");
+    if (!names.length) return toast("No claims yet");
     const note = `Thank you ${naturalList(names)} for my gifts, I love them! 💝 — ${list.ownerName}`;
-    toast((await copyText(note)) ? "Thank-you message copied. Paste it in your chat!" : "Couldn't copy the message.", "success");
+    toast((await copyText(note)) ? "Thank-you copied" : "Couldn't copy", "success");
   };
 
   return (
@@ -98,13 +98,13 @@ export function UnwrapView() {
       <Hero>
       <header className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 pb-2 pt-2 text-center sm:px-6 sm:text-left">
         <div>
-          <p className="font-hand text-3xl text-kicker">It's unwrap day, {list.ownerName}!</p>
+          <p className="font-hand text-3xl text-kicker">Unwrap day, {list.ownerName}!</p>
           <h1 className="uw-frosty text-4xl sm:text-5xl">{list.title}</h1>
         </div>
         <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
           <div className="w-full max-w-xs">
             <p className="mb-1.5 text-sm font-bold" aria-live="polite">
-              {opened.size} of {total} unwrapped
+              🎁 {opened.size}/{total}
             </p>
             <div className="uw-progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={opened.size} aria-label="Gifts unwrapped">
               <div style={{ width: `${total ? (opened.size / total) * 100 : 0}%` }} />
@@ -115,7 +115,7 @@ export function UnwrapView() {
               Unwrap all
             </Button>
             <Button variant="secondary" onClick={() => void thankEveryone()}>
-              Thank everyone
+              Thank all
             </Button>
           </div>
         </div>
@@ -128,7 +128,7 @@ export function UnwrapView() {
             <GiftBox index={index} open={opened.has(item.id)} onOpen={() => open(item)} label={`Unwrap gift ${index + 1} of ${total}`}>
               <Revealed item={item} index={index} />
             </GiftBox>
-            {opened.has(item.id) ? <Caption item={item} /> : <p className="mt-2 text-center text-sm font-semibold text-ink-soft">Tap to unwrap</p>}
+            {opened.has(item.id) ? <Caption item={item} /> : <p className="mt-2 text-center text-sm font-semibold text-ink-soft">👆 Tap</p>}
           </li>
         ))}
       </ul>

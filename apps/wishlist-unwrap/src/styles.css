@@ -269,3 +269,6 @@ textarea.uw-share-link {
 }
 .uw-banner--secret { border-color: rgb(31 77 58 / 0.35); background: rgb(220 239 228 / 0.8); color: #123a2a; }
 .uw-banner--gold { border-color: rgb(217 164 65 / 0.6); background: rgb(251 240 214 / 0.9); color: #4d3606; }
+
+.uw-spin { display: inline-block; width: 1.1em; height: 1.1em; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: uw-spin 0.7s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .uw-spin { animation-duration: 2s; } }

@@ -9,14 +9,14 @@ export function NotFound({ what = "page" }: { what?: "page" | "list" }) {
     <StateView
       emoji="🧦"
       art={<LostInSnow />}
-      title={what === "list" ? "Lost in the snow: no such wishlist" : "Lost in the snow"}
+      title={what === "list" ? "No such list" : "Lost in the snow"}
       actions={
         <Link to="/" className="uw-btn uw-btn--primary">
-          Make a wishlist
+          Home
         </Link>
       }
     >
-      {what === "list" ? "The link may be mistyped, or the list is gone. Ask whoever shared it to send it again." : "That page doesn't exist. It may have been moved, or the link is wrong. Follow the footprints back home."}
+      {what === "list" ? "Check the link." : "Follow the footprints home."}
     </StateView>
   );
 }

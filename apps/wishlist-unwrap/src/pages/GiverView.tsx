@@ -35,7 +35,7 @@ function NoPeeking({ ownerName, slug, onNotOwner }: { ownerName: string; slug: s
         </>
       }
     >
-      This is the page your friends see, and it shows who has claimed what. That would spoil the surprise.
+      This page shows who claimed what.
     </StateView>
   );
 }
@@ -59,13 +59,13 @@ function ClaimSheet({ slug, item, ownerName, onClose, onClaimed, onLost }: Claim
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!item) return;
-    if (!name.trim()) return setNameError("Your first name, so they know who to thank");
+    if (!name.trim()) return setNameError("Add your name");
     setBusy(true);
     try {
       const res = await claimItem(slug, item.id, { giverName: name.trim(), message: message.trim() || null });
       setGiverName(name.trim());
       onClaimed(res.item);
-      toast(`It's yours to give: ${res.item.title} 🎁`, "success");
+      toast(`Claimed 🎁`, "success");
     } catch (err) {
       if (isApiError(err, "already_claimed")) onLost("taken");
       else if (isApiError(err, "locked")) onLost("locked");
@@ -76,20 +76,20 @@ function ClaimSheet({ slug, item, ownerName, onClose, onClaimed, onLost }: Claim
   };
 
   return (
-    <Modal open={!!item} onClose={onClose} title={item ? `Give “${item.title}”` : "Claim"}>
+    <Modal open={!!item} onClose={onClose} title={item ? `🎁 ${item.title}` : "Claim"}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <Input label="Your first name" value={name} onChange={(e) => setName(e.target.value)} error={nameError} maxLength={40} autoComplete="given-name" />
         <Textarea
-          label="A secret message (optional)"
+          label="Secret message"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           maxLength={280}
           rows={3}
-          placeholder="Happy birthday! Hope this fits..."
-          hint={`Only ${ownerName} sees this, on unwrap day. ${message.length}/280`}
+          placeholder="Happy birthday!"
+          hint={`🤫 ${message.length}/280`}
         />
         <Button type="submit" size="lg" block loading={busy}>
-          Claim this gift
+          Claim
         </Button>
       </form>
     </Modal>
@@ -108,7 +108,7 @@ function ItemCard({ item, index, closed, ownerName, onClaim, onRelease, releasin
   const badge = item.removed ? (
     <Badge tone="alert">Removed by {ownerName}</Badge>
   ) : item.mine ? (
-    <Badge tone="mine">You're giving this</Badge>
+    <Badge tone="mine">Yours</Badge>
   ) : item.claimed ? (
     <Badge tone="taken">Taken</Badge>
   ) : (
@@ -127,14 +127,14 @@ function ItemCard({ item, index, closed, ownerName, onClaim, onRelease, releasin
           {item.note && <p className="mt-2 font-hand text-xl leading-snug text-ink-soft">“{item.note}”</p>}
         </div>
         {item.mine ? (
-          <Button variant="ghost" size="sm" onClick={onRelease} loading={releasing}>
-            Changed your mind?
+          <Button variant="ghost" size="sm" onClick={onRelease} loading={releasing} aria-label={`Release ${item.title}`}>
+            Release
           </Button>
         ) : closed ? null : item.claimed ? (
-          <p className="text-center text-sm text-ink-soft">Someone's got this one</p>
+          null
         ) : (
-          <Button onClick={onClaim} block>
-            Claim this gift
+          <Button onClick={onClaim} block aria-label={`Claim ${item.title}`}>
+            Claim
           </Button>
         )}
       </div>
@@ -162,9 +162,9 @@ export function GiverView() {
       const view = latest.current;
       if (!view) return;
       const item = "itemId" in event ? view.items.find((i) => i.id === event.itemId) : undefined;
-      if (event.type === "claimed" && item && !item.claimed && !item.mine) toast(`Someone just claimed ${item.title} 🎁`);
-      else if (event.type === "released" && item?.claimed && !item.mine) toast(`${item.title} is free again`);
-      else if (event.type === "item_added") toast(`${view.list.ownerName} added ${event.item.title}`);
+      if (event.type === "claimed" && item && !item.claimed && !item.mine) toast(`${item.title} claimed 🎁`);
+      else if (event.type === "released" && item?.claimed && !item.mine) toast(`${item.title} is free`);
+      else if (event.type === "item_added") toast(`New: ${event.item.title}`);
       if (event.type === "unwrapped") close();
       else patch((v) => ({ ...v, items: applyGiverEvent(v.items, event) }));
     },
@@ -197,7 +197,7 @@ export function GiverView() {
     try {
       await releaseItem(slug, item.id);
       patch((v) => ({ ...v, items: v.items.flatMap((i) => (i.id !== item.id ? [i] : i.removed ? [] : [{ ...i, claimed: false, mine: false }])) }));
-      toast("No problem, it's free again.");
+      toast("Released");
     } catch (err) {
       toast(errorMessage(err), "error");
     } finally {
@@ -208,7 +208,7 @@ export function GiverView() {
   const onLost = (reason: "taken" | "locked") => {
     setClaiming(null);
     if (reason === "locked") close();
-    else toast("Someone just beat you to it! Pick another gift 🎁", "error");
+    else toast("Just taken! Pick another 🎁", "error");
     void reload();
   };
 
@@ -219,7 +219,7 @@ export function GiverView() {
           <div>
             <p className="font-hand text-2xl text-kicker">{list.ownerName}'s wishlist</p>
             <h1 className="uw-frosty text-4xl sm:text-5xl">{list.title}</h1>
-            <p className="mt-1 text-ink-soft">Unwraps on {formatDate(list.unwrapAt)}</p>
+            <p className="mt-1 text-ink-soft">🗓️ {formatDate(list.unwrapAt)}</p>
           </div>
           {!closed && <Countdown to={list.unwrapAt} onDone={() => void reload()} />}
         </header>
@@ -227,21 +227,19 @@ export function GiverView() {
 
       {closed ? (
         <div className="uw-banner uw-banner--gold font-semibold" role="status">
-          🎀 Claiming is closed — {list.ownerName} has unwrapped!
+          🎀 Closed. {list.ownerName} unwrapped!
         </div>
       ) : (
         <p className="uw-banner uw-banner--secret">
           <span aria-hidden="true">🤐</span>
           <span>
-            <strong>Your secret is safe.</strong> {list.ownerName} can't see who claimed what until unwrap day.
+            <strong>Your secret is safe.</strong>
           </span>
         </p>
       )}
 
       {items.length === 0 ? (
-        <StateView emoji="❄️" title="Nothing here yet">
-          {list.ownerName} hasn't added any ideas. Check back soon, this page updates by itself.
-        </StateView>
+        <StateView emoji="❄️" title="Nothing yet" />
       ) : (
         <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item, index) => (

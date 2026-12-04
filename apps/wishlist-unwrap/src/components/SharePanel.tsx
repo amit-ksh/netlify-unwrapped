@@ -7,13 +7,12 @@ export function SharePanel({ slug, ownerName, title }: { slug: string; ownerName
   const text = `${ownerName} made a wishlist: "${title}". Claim a gift in secret, no spoilers!`;
   const canShare = typeof navigator.share === "function";
 
-  const copy = async () => toast((await copyText(link)) ? "Link copied. Paste it in your group chat!" : "Couldn't copy, select the link instead.", "success");
+  const copy = async () => toast((await copyText(link)) ? "Link copied" : "Couldn't copy", "success");
   const share = () => navigator.share({ title, text, url: link }).catch(() => undefined); // dismissing the sheet rejects
 
   return (
     <Card cap className="flex flex-col gap-3 pt-6">
-      <h2 className="text-xl">Share with your people</h2>
-      <p className="text-sm text-ink-soft">Anyone with this link can claim gifts. They can't see your list's secrets, and you won't see theirs.</p>
+      <h2 className="text-xl">💌 Share</h2>
       <textarea readOnly aria-label="Share link" value={link} onFocus={(e) => e.target.select()} className="uw-input uw-share-link" />
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => void copy()}>Copy link</Button>

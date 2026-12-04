@@ -1,8 +1,9 @@
 import { NetlifyDB } from "@netlify/database-dev";
 import type { Hono } from "hono";
-import { afterAll, beforeAll, expect, test, vi } from "vitest";
-import { GIVER_HEADER, OWNER_HEADER } from "../shared/api.ts";
-import type { CreateListResponse, ItemBase } from "../shared/api.ts";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { GIVER_HEADER, IMAGE_MAX_BYTES, OWNER_HEADER } from "../shared/api.ts";
+import type { CreateListResponse, ItemBase, UploadImageResponse } from "../shared/api.ts";
+import type { ImageStore } from "../server/images.ts";
 
 const database = new NetlifyDB();
 const visitor = vi.hoisted(() => ({ ip: "192.0.2.1" }));
@@ -273,4 +274,150 @@ test("limits list creation by visitor IP and returns JSON for missing API endpoi
   const missing = await request("/unknown", "POST");
   expect(missing.status).toBe(404);
   expect(await missing.json()).toMatchObject({ error: "not_found" });
+});
+
+describe("item photos", () => {
+  const blobs = new Map<string, { data: ArrayBuffer; metadata: Record<string, unknown> }>();
+  const imageStore: ImageStore = {
+    async set(key, data, { metadata }) {
+      if (blobs.has(key)) return { modified: false };
+      blobs.set(key, { data: data.slice(0), metadata });
+      return { modified: true };
+    },
+    async getWithMetadata(key) {
+      return blobs.get(key) ?? null;
+    },
+  };
+  let list: Awaited<ReturnType<typeof createList>>;
+  const jpeg = Uint8Array.of(0xff, 0xd8, 0xff);
+  const png = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+  const webp = new TextEncoder().encode("RIFF\0\0\0\0WEBP");
+
+  beforeAll(async () => {
+    list = await createList();
+  });
+
+  function upload(body: Uint8Array<ArrayBuffer>, headers?: HeadersInit, path = list.path) {
+    return app.request(`/api${path}/images`, { method: "POST", headers, body }, { imageStore });
+  }
+
+  test.each([
+    ["image/jpeg", "jpg", jpeg],
+    ["image/png", "png", png],
+    ["image/webp", "webp", webp],
+  ] as const)("uploads and serves %s with immutable caching and security headers", async (contentType, extension, signature) => {
+    const bytes = new Uint8Array(contentType === "image/png" ? IMAGE_MAX_BYTES : 64);
+    bytes.set(signature);
+    const response = await upload(bytes, { ...list.owner, "Content-Type": contentType });
+    expect(response.status).toBe(201);
+    const { imageUrl } = await response.json() as UploadImageResponse;
+    expect(imageUrl).toMatch(new RegExp(`^/api/images/[A-Za-z0-9_-]{22}\\.${extension}$`));
+    expect(blobs.get(imageUrl.split("/").at(-1)!)?.metadata).toEqual({ contentType, slug: list.slug });
+
+    const image = await app.request(imageUrl, undefined, { imageStore });
+    expect(image.status).toBe(200);
+    expect(image.headers.get("Content-Type")).toBe(contentType);
+    expect(image.headers.get("Cache-Control")).toBe("public, max-age=31536000, immutable");
+    expect(image.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(image.headers.get("Content-Security-Policy")).toBe("default-src 'none'");
+    expect(Buffer.from(await image.arrayBuffer()).equals(bytes)).toBe(true);
+    expect((await app.request(`${imageUrl}%0A`, undefined, { imageStore })).status).toBe(404);
+  });
+
+  test.each([
+    ["wrong magic bytes", "image/jpeg", Uint8Array.of(1, 2, 3)],
+    ["mismatched magic bytes", "image/jpeg", png],
+    ["unsupported content type", "image/gif", jpeg],
+  ] as const)("rejects %s", async (_reason, contentType, bytes) => {
+    const response = await upload(bytes, { ...list.owner, "Content-Type": contentType });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: "bad_request" });
+  });
+
+  test("rejects oversized photos from the declared length and the actual bytes", async () => {
+    const large = new Uint8Array(IMAGE_MAX_BYTES + 1);
+    large.set(jpeg);
+    const headers = { ...list.owner, "Content-Type": "image/jpeg" };
+    for (const response of await Promise.all([
+      upload(jpeg, { ...headers, "Content-Length": String(large.length) }),
+      upload(large, headers),
+      upload(large, { ...headers, "Content-Length": String(jpeg.length) }),
+    ])) {
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "bad_request", message: "Image is too large" });
+    }
+    const item = await request(`${list.path}/items`, "POST", { title: "A book", padding: " ".repeat(32 * 1024) }, list.owner);
+    expect(item.status).toBe(400);
+    expect(await item.json()).toEqual({ error: "bad_request", message: "Request body is too large" });
+  });
+
+  test("requires an existing list and its owner key", async () => {
+    const headers = { "Content-Type": "image/jpeg" };
+    const unauthorized = await upload(jpeg, headers);
+    expect(unauthorized.status).toBe(401);
+    expect(await unauthorized.json()).toMatchObject({ error: "unauthorized" });
+    expect((await upload(jpeg, { ...headers, [OWNER_HEADER]: "wrong" })).status).toBe(401);
+    const missing = await upload(jpeg, { ...headers, ...list.owner }, "/lists/missing");
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toMatchObject({ error: "not_found" });
+  });
+
+  test("returns 404 for missing images and invalid keys", async () => {
+    for (const key of ["A".repeat(22) + ".jpg", "..%2Fx", "A".repeat(22) + ".jpg%0A"]) {
+      const response = await app.request(`/api/images/${key}`, undefined, { imageStore });
+      expect(response.status).toBe(404);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(await response.json()).toMatchObject({ error: "not_found" });
+    }
+  });
+
+  test("accepts uploaded image paths and HTTPS image URLs on both item writes", async () => {
+    const uploadResponse = await upload(jpeg, { ...list.owner, "Content-Type": "image/jpeg" });
+    expect(uploadResponse.status).toBe(201);
+    const { imageUrl } = await uploadResponse.json() as UploadImageResponse;
+    const added = await request(`${list.path}/items`, "POST", { title: "With a photo", imageUrl }, list.owner);
+    expect(added.status).toBe(201);
+    expect(await added.json()).toMatchObject({ imageUrl });
+
+    const remoteUrl = "https://example.com/photo.png";
+    const remote = await request(`${list.path}/items`, "POST", { title: "Remote photo", imageUrl: remoteUrl }, list.owner);
+    expect(remote.status).toBe(201);
+    const item = await remote.json() as ItemBase;
+    expect(item.imageUrl).toBe(remoteUrl);
+    const patched = await request(`/items/${item.id}`, "PATCH", { imageUrl }, list.owner);
+    expect(patched.status).toBe(200);
+    expect(await patched.json()).toMatchObject({ imageUrl });
+    const remotePatch = await request(`/items/${item.id}`, "PATCH", { imageUrl: remoteUrl }, list.owner);
+    expect(remotePatch.status).toBe(200);
+    expect(await remotePatch.json()).toMatchObject({ imageUrl: remoteUrl });
+  });
+
+  test("rejects unsafe and inexact image paths on both item writes", async () => {
+    const item = await addItem(list.path, list.owner);
+    for (const imageUrl of ["/api/images/../x", "javascript:alert(1)", `/api/images/${"A".repeat(22)}.jpg\n`]) {
+      const added = await request(`${list.path}/items`, "POST", { title: "Invalid photo", imageUrl }, list.owner);
+      const patched = await request(`/items/${item.id}`, "PATCH", { imageUrl }, list.owner);
+      for (const response of [added, patched]) {
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({ error: "bad_request", message: expect.stringContaining("imageUrl") });
+      }
+    }
+  });
+
+  test("limits uploads after 30 requests per IP", async () => {
+    const previousIp = visitor.ip;
+    const headers = { ...list.owner, "Content-Type": "image/jpeg" };
+    try {
+      visitor.ip = "192.0.2.4";
+      for (let count = 0; count < 30; count++) expect((await upload(jpeg, headers)).status).toBe(201);
+      const limited = await upload(jpeg, headers);
+      expect(limited.status).toBe(429);
+      expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
+      expect(await limited.json()).toMatchObject({ error: "rate_limited" });
+      visitor.ip = "192.0.2.5";
+      expect((await upload(jpeg, headers)).status).toBe(201);
+    } finally {
+      visitor.ip = previousIp;
+    }
+  });
 });

@@ -9,9 +9,9 @@ import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { Hero } from "../components/Hero";
 
 const STEPS = [
-  { emoji: "📝", title: "List it", text: "Paste links to the things you'd love. We grab the photo and price." },
-  { emoji: "💌", title: "Share it", text: "Send one link to your group chat. Friends claim gifts in secret." },
-  { emoji: "🎁", title: "Unwrap it", text: "On the day, open each present and see who got you what." },
+  { emoji: "📝", title: "List it", text: "Add links or photos" },
+  { emoji: "💌", title: "Share it", text: "Friends claim in secret" },
+  { emoji: "🎁", title: "Unwrap it", text: "Open them on the day" },
 ] as const;
 
 function HeroGift() {
@@ -27,7 +27,7 @@ function HeroGift() {
           🧣
         </span>
       </GiftBox>
-      <p className="mt-8 text-center font-hand text-2xl text-ink-soft">{open ? "Ooh, cosy!" : "Go on, tap it"}</p>
+      <p className="mt-8 text-center font-hand text-2xl text-ink-soft">{open ? "Ooh, cosy!" : "Tap it"}</p>
     </div>
   );
 }
@@ -45,10 +45,10 @@ function CreateForm() {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const next: typeof errors = {};
-    if (!title.trim()) next.title = "Give your list a name";
-    if (!ownerName.trim()) next.ownerName = "What should we call you?";
+    if (!title.trim()) next.title = "Name your list";
+    if (!ownerName.trim()) next.ownerName = "Your name?";
     const unwrapAt = date ? unwrapIso(date) : "";
-    if (!date || new Date(unwrapAt).getTime() <= Date.now()) next.date = "Pick a day that hasn't happened yet";
+    if (!date || new Date(unwrapAt).getTime() <= Date.now()) next.date = "Pick a future day";
     setErrors(next);
     if (Object.keys(next).length) return;
 
@@ -68,9 +68,9 @@ function CreateForm() {
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <Input label="List title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Riya's birthday wishes" maxLength={80} error={errors.title} autoComplete="off" />
       <Input label="Your name" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} placeholder="Riya" maxLength={40} error={errors.ownerName} autoComplete="given-name" />
-      <Input label="Unwrap date" type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} error={errors.date} hint="Claims stay hidden from you until 9am on this day." />
+      <Input label="Unwrap day" type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} error={errors.date} />
       <Button type="submit" size="lg" block loading={busy}>
-        Create my wishlist
+        Create list
       </Button>
     </form>
   );
@@ -121,17 +121,17 @@ export function Home() {
       <Hero>
         <section className="mx-auto grid w-full max-w-5xl items-center gap-6 px-4 pb-2 pt-2 sm:px-6 md:grid-cols-[1.3fr_1fr] md:gap-8">
           <div className="flex flex-col gap-4 sm:gap-5">
-            <p className="uw-pill">🎄 No sign-up. Ready in a minute.</p>
+            <p className="uw-pill">🎄 No sign-up</p>
             <h1 className="uw-frosty text-[2.5rem] leading-[1.05] sm:text-6xl">
               Make a wishlist <span className="uw-warm">nobody can spoil.</span>
             </h1>
-            <p className="max-w-xl text-lg text-ink-soft">Friends claim gifts in secret so nobody doubles up, and you stay surprised until unwrap day.</p>
+            <p className="max-w-xl text-lg text-ink-soft">Claimed in secret. Surprise intact.</p>
             <div className="flex flex-wrap gap-3">
               <Button size="lg" onClick={tryDemo} loading={demoBusy}>
                 Try the demo
               </Button>
               <a href="#create" className="uw-btn uw-btn--secondary uw-btn--lg">
-                Start my list ↓
+                Start a list ↓
               </a>
             </div>
           </div>
@@ -147,14 +147,16 @@ export function Home() {
           {STEPS.map((s, i) => (
             <li key={s.title}>
               <Card lift cap className="h-full pt-6">
-                <div className="mb-2 flex items-center gap-3">
-                  <span className="grid size-10 place-items-center rounded-full bg-evergreen font-display text-lg font-bold text-white shadow-[0_0_0_3px_rgb(31_77_58/0.15)]">{i + 1}</span>
+                <div className="flex items-center gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-evergreen font-display text-lg font-bold text-white shadow-[0_0_0_3px_rgb(31_77_58/0.15)]">{i + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-xl">{s.title}</h3>
+                    <p className="text-ink-soft">{s.text}</p>
+                  </div>
                   <span className="text-3xl" aria-hidden="true">
                     {s.emoji}
                   </span>
                 </div>
-                <h3 className="mb-1 text-xl">{s.title}</h3>
-                <p className="text-ink-soft">{s.text}</p>
               </Card>
             </li>
           ))}
@@ -167,7 +169,7 @@ export function Home() {
       <section id="create" aria-labelledby="create-title" className="mx-auto max-w-lg scroll-mt-6">
         <Card cap className="p-6 pt-8 sm:p-8 sm:pt-10">
           <h2 id="create-title" className="mb-6 text-2xl">
-            Start your wishlist
+            New wishlist
           </h2>
           <CreateForm />
         </Card>

@@ -4,16 +4,18 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { GIVER_HEADER, OWNER_HEADER } from "../shared/api.ts";
-import type { ApiError, ErrorCode, LiveEvent } from "../shared/api.ts";
+import { GIVER_HEADER, IMAGE_MAX_BYTES, OWNER_HEADER } from "../shared/api.ts";
+import type { ApiError, ErrorCode, LiveEvent, UploadImageResponse } from "../shared/api.ts";
 import { pool, transaction } from "./db.ts";
 import type { QueryClient } from "./db.ts";
 import { eventStream, publish } from "./events.ts";
+import { getImageStore, imageExtension, imageKeyPattern, imageUrlPattern, isImageType, readImageBytes } from "./images.ts";
+import type { ImageStore } from "./images.ts";
 import { fetchPreview, webUrl } from "./preview.ts";
 import { giverItem, hash, itemBase, listSummary, matchesSecret, ownerOpen, ownerUnwrapped } from "./serialize.ts";
 import type { ItemRow, ListRow } from "./serialize.ts";
 
-export const api = new Hono();
+export const api = new Hono<{ Bindings: { imageStore?: ImageStore } }>();
 
 const statuses = {
   bad_request: 400, unauthorized: 401, not_found: 404, already_claimed: 409,
@@ -41,7 +43,6 @@ api.use("*", async (c, next) => {
   c.header("Cache-Control", "no-store");
   await next();
 });
-api.use("*", bodyLimit({ maxSize: 32 * 1024, onError: (c) => problem(c, "bad_request", "Request body is too large") }));
 api.onError((error, c) => {
   if (error instanceof ApiProblem) return problem(c, error.code, error.message);
   console.error("Unexpected wishlist API failure", error);
@@ -90,7 +91,7 @@ const listInput = z.object({
 const itemInput = z.object({
   title: text(120).min(1),
   url: url.nullish(),
-  imageUrl: url.nullish(),
+  imageUrl: z.union([url, z.string().regex(imageUrlPattern)]).nullish(),
   priceText: text(30).nullish(),
   note: text(200).nullish(),
 });
@@ -127,6 +128,14 @@ async function insertList(client: QueryClient, data: z.output<typeof listInput>,
 
 function authorize(c: Context, list: Pick<ListRow, "owner_key_hash">) {
   if (!matchesSecret(c.req.header(OWNER_HEADER), list.owner_key_hash)) fail("unauthorized", "An owner key is required");
+}
+
+async function requireListOwner(c: Context, slug: string) {
+  const { rows: [list] } = await pool.query<Pick<ListRow, "owner_key_hash">>(
+    "SELECT owner_key_hash FROM lists WHERE slug = $1", [slug],
+  );
+  if (!list) fail("not_found", "List not found");
+  authorize(c, list);
 }
 
 async function readList(c: Context, owner = false): Promise<ListRow> {
@@ -198,6 +207,45 @@ async function ownerView(client: QueryClient, list: ListRow) {
   `, [list.id]);
   return ownerUnwrapped(list, rows);
 }
+
+api.post("/lists/:slug/images", rateLimit(30), async (c) => {
+  const slug = c.req.param("slug");
+  if (!slug) fail("not_found", "List not found");
+  await requireListOwner(c, slug);
+  if (Number(c.req.header("Content-Length")) > IMAGE_MAX_BYTES) fail("bad_request", "Image is too large");
+
+  const contentType = c.req.header("Content-Type")?.toLowerCase();
+  if (!isImageType(contentType)) fail("bad_request", "Expected a JPEG, PNG, or WebP image");
+  const bytes = await readImageBytes(c.req.raw);
+  if (!bytes) fail("bad_request", "Image is too large");
+  const extension = imageExtension(bytes, contentType);
+  if (!extension) fail("bad_request", "Image bytes do not match Content-Type");
+
+  const key = `${randomBytes(16).toString("base64url")}.${extension}`;
+  const store = c.env?.imageStore ?? getImageStore();
+  const { modified } = await store.set(key, bytes, { metadata: { contentType, slug }, onlyIfNew: true });
+  if (!modified) throw new Error("Couldn't allocate an image key");
+  return c.json({ imageUrl: `/api/images/${key}` } satisfies UploadImageResponse, 201);
+});
+
+// Image uploads enforce their own body limit before the JSON body middleware runs.
+api.use("*", bodyLimit({ maxSize: 32 * 1024, onError: (c) => problem(c, "bad_request", "Request body is too large") }));
+
+api.get("/images/:key", async (c) => {
+  const key = c.req.param("key");
+  if (!imageKeyPattern.test(key)) fail("not_found", "Image not found");
+  const store = c.env?.imageStore ?? getImageStore();
+  const image = await store.getWithMetadata(key, { type: "arrayBuffer" });
+  if (!image) fail("not_found", "Image not found");
+  const { contentType } = image.metadata;
+  if (!isImageType(contentType)) throw new Error("Invalid stored image content type");
+  return c.body(image.data, 200, {
+    "Content-Type": contentType,
+    "Cache-Control": "public, max-age=31536000, immutable",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'",
+  });
+});
 
 const listCreationLimit = rateLimit(10);
 api.post("/lists", listCreationLimit, async (c) => {
@@ -311,11 +359,7 @@ api.get("/lists/:slug/events", async (c) => {
 
 api.post("/preview", rateLimit(60), async (c) => {
   const data = await body(c, previewInput);
-  const { rows: [list] } = await pool.query<Pick<ListRow, "owner_key_hash">>(
-    "SELECT owner_key_hash FROM lists WHERE slug = $1", [data.slug],
-  );
-  if (!list) fail("not_found", "List not found");
-  authorize(c, list);
+  await requireListOwner(c, data.slug);
   const preview = await fetchPreview(data.url).catch(() => fail("preview_failed", "Couldn't preview this link. Enter the item details by hand."));
   return c.json(preview);
 });

@@ -11,6 +11,7 @@ import type {
   ItemBase,
   OwnerListView,
   PreviewResponse,
+  UploadImageResponse,
   UpdateItemRequest,
 } from "../../shared/api";
 import { getGiverToken, getOwnerKey, setGiverToken } from "./storage";
@@ -85,3 +86,19 @@ export const releaseItem = (slug: string, id: string) => request<void>("DELETE",
 
 export const isApiError = (e: unknown, code?: ErrorCode): e is ApiClientError => e instanceof ApiClientError && (code === undefined || e.code === code);
 export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
+
+/** Upload a (pre-downscaled) image; resolves to the same-origin "/api/images/<key>" path. */
+export async function uploadImage(slug: string, blob: Blob): Promise<string> {
+  const key = getOwnerKey(slug);
+  const headers: Record<string, string> = { "Content-Type": blob.type };
+  if (key) headers["X-Owner-Key"] = key;
+  let res: Response;
+  try {
+    res = await fetch(`/api/lists/${slug}/images`, { method: "POST", headers, body: blob });
+  } catch {
+    throw new ApiClientError("internal", "You seem to be offline.", 0);
+  }
+  const data = (await res.json().catch(() => null)) as (Partial<UploadImageResponse> & Partial<ApiError>) | null;
+  if (!res.ok || !data?.imageUrl) throw new ApiClientError(data?.error ?? STATUS_CODES[res.status] ?? "internal", data?.message ?? "Upload failed.", res.status);
+  return data.imageUrl;
+}

@@ -10,7 +10,7 @@ export function LoadFailed({ error, onRetry }: { error: unknown; onRetry: () => 
   return (
     <StateView
       emoji="📡"
-      title="Couldn't load this page"
+      title="Couldn't load"
       actions={
         <>
           <Button onClick={onRetry}>Try again</Button>

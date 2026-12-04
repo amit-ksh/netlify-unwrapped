@@ -24,7 +24,7 @@ export function AddItem({ slug, onAdded }: { slug: string; onAdded: (item: ItemB
   const fetchPreview = async (e: FormEvent) => {
     e.preventDefault();
     const link = url.trim();
-    if (!/^https?:\/\/\S+\.\S+/i.test(link)) return setUrlError("Paste a full link, starting with https://");
+    if (!/^https?:\/\/\S+\.\S+/i.test(link)) return setUrlError("Needs a full https:// link");
     setUrlError(null);
     setFetching(true);
     try {
@@ -32,7 +32,7 @@ export function AddItem({ slug, onAdded }: { slug: string; onAdded: (item: ItemB
       setStep({ kind: "form", draft: { ...emptyDraft, url: link, title: p.title ?? "", imageUrl: p.imageUrl ?? "", priceText: p.priceText ?? "" } });
     } catch (err) {
       if (isApiError(err, "preview_failed")) {
-        setStep({ kind: "form", draft: { ...emptyDraft, url: link }, notice: "We couldn't read that page — add the details yourself." });
+        setStep({ kind: "form", draft: { ...emptyDraft, url: link }, notice: "Couldn't read that page. Fill it in." });
       } else {
         toast(errorMessage(err), "error");
       }
@@ -45,7 +45,7 @@ export function AddItem({ slug, onAdded }: { slug: string; onAdded: (item: ItemB
     setSaving(true);
     try {
       onAdded(await addItem(slug, draftToRequest(draft)));
-      toast("Added to your list 🎀", "success");
+      toast("Added 🎀", "success");
       reset();
     } catch (err) {
       toast(errorMessage(err), "error");
@@ -56,19 +56,19 @@ export function AddItem({ slug, onAdded }: { slug: string; onAdded: (item: ItemB
 
   return (
     <Card cap className="flex flex-col gap-4 pt-6">
-      <h2 className="text-xl">Add a gift idea</h2>
+      <h2 className="text-xl">➕ Add a gift</h2>
       {step.kind === "link" ? (
         <>
           <form onSubmit={fetchPreview} noValidate className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1">
-              <Input label="Paste a product link" value={url} onChange={(e) => setUrl(e.target.value)} error={urlError} inputMode="url" autoComplete="off" placeholder="https://shop.example/headphones" />
+              <Input label="Product link" value={url} onChange={(e) => setUrl(e.target.value)} error={urlError} inputMode="url" autoComplete="off" placeholder="https://shop.example/headphones" />
             </div>
             <Button type="submit" loading={fetching}>
-              Fetch details
+              Fetch
             </Button>
           </form>
           <button type="button" className="min-h-11 w-fit cursor-pointer border-0 bg-transparent p-0 font-semibold text-evergreen underline underline-offset-4" onClick={() => setStep({ kind: "form", draft: emptyDraft })}>
-            Add without a link
+            Add by hand
           </button>
         </>
       ) : (
@@ -78,7 +78,7 @@ export function AddItem({ slug, onAdded }: { slug: string; onAdded: (item: ItemB
               {step.notice}
             </p>
           )}
-          <ItemForm initial={step.draft} submitLabel="Add to list" busy={saving} onSubmit={(d) => void save(d)} onCancel={reset} />
+          <ItemForm slug={slug} initial={step.draft} submitLabel="Add" busy={saving} onSubmit={(d) => void save(d)} onCancel={reset} />
         </>
       )}
     </Card>

@@ -22,7 +22,7 @@ export function Countdown({ to, onDone }: { to: string; onDone?: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done]);
 
-  if (done) return <p className="font-display text-xl font-bold text-kicker">Unwrap day is here! 🎉</p>;
+  if (done) return <p className="font-display text-xl font-bold text-kicker">Unwrap day! 🎉</p>;
   const { days, hours, minutes, seconds } = parts(target - now);
   const cells: Array<[number, string]> = [
     [days, "days"],
