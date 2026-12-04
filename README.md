@@ -2,7 +2,7 @@
 
 **Gifts without spoilers.** A shared wishlist where friends secretly claim gifts, so nobody doubles up and the owner stays surprised until unwrap day. No accounts: the owner gets a private manage link and a public share link. Givers claim an item with a first name and a hidden note, other givers watch it flip to "taken" live, and on unwrap day the owner opens a wall of wrapped boxes to see who gave what.
 
-Live: https://wishlist-unwrap.netlify.app (the **Try the demo** button lands on a fresh, already-unwrapped list). Built for Netlify Unwrapped, week 1. See `PLAN.md`.
+Live: https://wishlist-unwrap.netlify.app (create a list, claim from the share link in a private window, then press **Unwrap now**). Built for Netlify Unwrapped, week 1. See `PLAN.md`.
 
 <p>
   <img src="docs/screenshots/home-mobile.png" alt="Home, mobile" width="19%">

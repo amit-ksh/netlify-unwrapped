@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import { HeroSlot } from "./Hero";
 import { GiftMark } from "./Logo";
+import { MusicToggle } from "./MusicToggle";
 import { Fx, Hill, Lights, Pines } from "./Scene";
 
 export function AppShell() {
@@ -19,6 +20,7 @@ export function AppShell() {
               <GiftMark />
               <span className="font-display text-xl font-bold text-ink">Wishlist Unwrap</span>
             </Link>
+            <MusicToggle />
           </header>
           <div ref={setSlot} className="uw-sky__hero" />
           <Hill />

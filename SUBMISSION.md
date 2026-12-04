@@ -16,7 +16,7 @@ Submit at https://www.netlify.com/unwrapped/submit/ (sign in with Netlify first)
 | Theme | Gifting |
 | Netlify primitive | Netlify Server |
 | Code link (optional) | leave blank (the repo is private), or make https://github.com/amit-ksh/netlify-unwrapped public first |
-| Test credentials | None needed: no login. Click "Try the demo" on the home page to see the unwrap reveal instantly. |
+| Test credentials | None needed: no login. Create a list, add a gift, open the share link in a private window to claim it, then press "Unwrap now" on your list to see the reveal. |
 
 ## How the app uses Netlify Server (paste as is)
 
@@ -28,4 +28,4 @@ Submit at https://www.netlify.com/unwrapped/submit/ (sign in with Netlify first)
 
 ## Social post (#NetlifyUnwrapped)
 
-> Built Wishlist Unwrap for #NetlifyUnwrapped 🎁❄️ Share a wishlist, friends secretly claim gifts (no duplicates, vouchers stay sealed), and on unwrap day you open them one by one under the snow. Netlify Server + Database + Blobs. Try the demo → https://wishlist-unwrap.netlify.app
+> Built Wishlist Unwrap for #NetlifyUnwrapped 🎁❄️ Share a wishlist, friends secretly claim gifts (no duplicates, vouchers stay sealed), and on unwrap day you open them one by one under the snow. Netlify Server + Database + Blobs. Try it → https://wishlist-unwrap.netlify.app

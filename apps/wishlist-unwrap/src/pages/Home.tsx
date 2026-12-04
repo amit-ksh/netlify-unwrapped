@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { Button, Card, GiftBox, Input, RibbonDivider, useToast } from "@unwrapped/ui";
-import { createDemo, createList, errorMessage } from "../lib/api";
+import { createList, errorMessage } from "../lib/api";
 import { defaultUnwrapDate, toDateInput, unwrapIso } from "../lib/format";
 import { getGiverName, getMyLists, rememberList, setOwnerKey } from "../lib/storage";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
@@ -78,43 +78,35 @@ function CreateForm() {
 
 function MyLists() {
   const lists = getMyLists();
-  if (!lists.length) return null;
   return (
-    <section aria-labelledby="my-lists" className="mt-10">
-      <h2 id="my-lists" className="mb-3 text-xl">
+    <Card cap className="flex h-full flex-col p-6 pt-8 sm:p-8 sm:pt-10">
+      <h2 id="my-lists" className="mb-6 flex items-center justify-between gap-2 text-2xl">
         Your lists
+        {lists.length > 0 && <span className="rounded-full bg-evergreen px-2.5 py-0.5 text-sm font-bold text-white">{lists.length}</span>}
       </h2>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {lists.map((l) => (
-          <li key={l.slug}>
-            <Link to={`/m/${l.slug}`} className="flex min-h-11 items-center justify-between rounded-xl border border-line bg-paper px-4 py-2 font-semibold text-ink no-underline shadow-sm hover:border-evergreen">
-              <span>{l.title}</span>
-              <span aria-hidden="true">→</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
+      {lists.length ? (
+        <ul className="m-0 -mr-2 flex max-h-[22rem] list-none flex-col gap-2 overflow-y-auto p-0 pr-2">
+          {lists.map((l) => (
+            <li key={l.slug}>
+              <Link to={`/m/${l.slug}`} className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 py-2 font-semibold text-ink no-underline shadow-sm hover:border-evergreen">
+                <span className="min-w-0 truncate">🎁 {l.title}</span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line px-4 py-10 text-center text-ink-soft">
+          <span className="text-4xl" aria-hidden="true">🎄</span>
+          <p>No lists yet</p>
+        </div>
+      )}
+    </Card>
   );
 }
 
 export function Home() {
-  const navigate = useNavigate();
-  const toast = useToast();
-  const [demoBusy, setDemoBusy] = useState(false);
   useDocumentTitle();
-
-  const tryDemo = async () => {
-    setDemoBusy(true);
-    try {
-      const { slug, ownerKey } = await createDemo();
-      setOwnerKey(slug, ownerKey);
-      navigate(`/m/${slug}/unwrap`);
-    } catch (err) {
-      toast(errorMessage(err), "error");
-      setDemoBusy(false);
-    }
-  };
 
   return (
     <div className="pt-8">
@@ -127,10 +119,7 @@ export function Home() {
             </h1>
             <p className="max-w-xl text-lg text-ink-soft">Claimed in secret. Surprise intact.</p>
             <div className="flex flex-wrap gap-3">
-              <Button size="lg" onClick={tryDemo} loading={demoBusy}>
-                Try the demo
-              </Button>
-              <a href="#create" className="uw-btn uw-btn--secondary uw-btn--lg">
+              <a href="#create" className="uw-btn uw-btn--primary uw-btn--lg">
                 Start a list ↓
               </a>
             </div>
@@ -166,14 +155,16 @@ export function Home() {
       <RibbonDivider className="my-10" />
 
 
-      <section id="create" aria-labelledby="create-title" className="mx-auto max-w-lg scroll-mt-6">
+      <section id="create" aria-labelledby="create-title" className="mx-auto grid max-w-lg scroll-mt-6 items-stretch gap-6 md:max-w-none md:grid-cols-2 lg:gap-8">
         <Card cap className="p-6 pt-8 sm:p-8 sm:pt-10">
           <h2 id="create-title" className="mb-6 text-2xl">
             New wishlist
           </h2>
           <CreateForm />
         </Card>
-        <MyLists />
+        <section aria-labelledby="my-lists">
+          <MyLists />
+        </section>
       </section>
     </div>
   );
