@@ -1,45 +1,67 @@
-@import "./ui.css";
-/* Design tokens: CSS variables plus the Tailwind v4 theme. Import after `@import "tailwindcss"`. */
+@import "./ui.css" layer(components);
+/* Design tokens: "a snowy holiday evening". Midnight blues for the sky, frost for the page, festive accents. */
 :root {
-  --uw-bg: #fbf6ee;
-  --uw-paper: #fffdf8;
-  --uw-ink: #2b2622;
-  --uw-ink-soft: #6b625a;
-  --uw-line: #e8dccb;
+  --uw-night-0: #0e1b33;
+  --uw-night-1: #1b2f55;
+  --uw-night-2: #2b4a7a;
+  --uw-frost: #eaf3fb;
+  --uw-frost-2: #d6e7f6;
+  --uw-ice: #cfe3f5;
+  --uw-ice-deep: #9cc3e6;
+  --uw-focus: #2f7fc8;
+
+  --uw-bg: var(--uw-frost);
+  --uw-paper: #f9fcff;
+  --uw-ink: #14233d;
+  --uw-ink-soft: #46576e;
+  --uw-line: #c3d8ec;
+  --uw-kicker: #b3263e;
   --uw-green: #1f4d3a;
   --uw-green-deep: #173a2b;
-  --uw-green-wash: #e3efe7;
+  --uw-green-wash: #dcefe4;
   --uw-cranberry: #b3263e;
   --uw-cranberry-deep: #8f1d31;
   --uw-cranberry-wash: #f8e4e8;
   --uw-gold: #d9a441;
-  --uw-gold-deep: #8a6414;
+  --uw-gold-deep: #7a5710;
   --uw-gold-wash: #fbf0d6;
-  --uw-accent: var(--uw-green);
+  --uw-accent: var(--uw-cranberry);
   --uw-accent-ink: #fff;
-  --uw-radius: 16px;
+  --uw-radius: 18px;
   --uw-radius-sm: 10px;
   --uw-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --uw-font-display: "Fraunces", Georgia, "Times New Roman", serif;
   --uw-font-hand: "Caveat", "Bradley Hand", "Segoe Print", cursive;
-  --uw-shadow-sm: 0 1px 2px rgb(43 38 34 / 0.06), 0 2px 6px rgb(43 38 34 / 0.05);
-  --uw-shadow: 0 1px 2px rgb(43 38 34 / 0.06), 0 6px 16px rgb(43 38 34 / 0.08), 0 18px 40px rgb(43 38 34 / 0.06);
-  --uw-shadow-lift: 0 2px 4px rgb(43 38 34 / 0.08), 0 12px 28px rgb(43 38 34 / 0.12), 0 28px 56px rgb(43 38 34 / 0.08);
+  --uw-shadow-sm: 0 1px 2px rgb(20 50 90 / 0.08), 0 4px 12px rgb(20 50 90 / 0.07);
+  --uw-shadow: 0 1px 2px rgb(20 50 90 / 0.08), 0 8px 20px rgb(20 50 90 / 0.1), 0 20px 44px rgb(20 50 90 / 0.08);
+  --uw-shadow-lift: 0 2px 4px rgb(20 50 90 / 0.1), 0 14px 30px rgb(20 50 90 / 0.16), 0 30px 60px rgb(20 50 90 / 0.1);
   --uw-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-@theme {
-  --color-cream: #fbf6ee;
-  --color-paper: #fffdf8;
-  --color-ink: #2b2622;
-  --color-ink-soft: #6b625a;
-  --color-line: #e8dccb;
+/* Anything on the night sky: flip the text tokens so the same utility classes read light on dark. */
+.uw-dark {
+  --uw-ink: #ffffff;
+  --uw-ink-soft: #d6e6f6;
+  --uw-line: rgb(207 227 245 / 0.25);
+  --uw-kicker: #f6c760;
+  --uw-focus: #9cccf5;
+  color: var(--uw-ink);
+}
+
+@theme inline {
+  --color-cream: var(--uw-bg);
+  --color-paper: var(--uw-paper);
+  --color-ink: var(--uw-ink);
+  --color-ink-soft: var(--uw-ink-soft);
+  --color-line: var(--uw-line);
+  --color-kicker: var(--uw-kicker);
   --color-evergreen: #1f4d3a;
   --color-cranberry: #b3263e;
   --color-gold: #d9a441;
+  --color-ice: #cfe3f5;
   --font-display: "Fraunces", Georgia, "Times New Roman", serif;
   --font-hand: "Caveat", "Bradley Hand", "Segoe Print", cursive;
-  --radius-card: 16px;
+  --radius-card: 18px;
 }
 
 html {
@@ -54,11 +76,13 @@ body {
   font-family: var(--uw-font);
   color: var(--uw-ink);
   line-height: 1.5;
-  background-color: var(--uw-bg);
-  /* Paper grain: tiled SVG noise, kept very faint. */
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .27 0 0 0 0 .18 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-color: var(--uw-frost);
+  background-image: linear-gradient(180deg, var(--uw-frost) 0, #e3eef9 700px, var(--uw-frost-2) 100%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
 }
 
+@layer base {
 h1, h2, h3 {
   font-family: var(--uw-font-display);
   font-weight: 650;
@@ -71,14 +95,15 @@ h1, h2, h3 {
 p { margin: 0; }
 a { color: var(--uw-green); text-underline-offset: 3px; }
 a:hover { color: var(--uw-green-deep); }
-
-:focus-visible {
-  outline: 3px solid var(--uw-gold);
-  outline-offset: 2px;
-  border-radius: 6px;
 }
 
-::selection { background: var(--uw-gold-wash); }
+:focus-visible {
+  outline: 3px solid var(--uw-focus);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+::selection { background: #bfdcf5; color: #0e1b33; }
 
 .uw-sr-only {
   position: absolute;

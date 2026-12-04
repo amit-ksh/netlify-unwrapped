@@ -15,11 +15,14 @@ import { ItemImage } from "../components/ItemImage";
 import { LoadFailed } from "../components/LoadFailed";
 import { PageSkeleton } from "../components/Skeletons";
 import { StateView } from "../components/StateView";
+import { Hero } from "../components/Hero";
+import { PeekingSnowman } from "../components/Scene";
 
 function NoPeeking({ ownerName, slug, onNotOwner }: { ownerName: string; slug: string; onNotOwner: () => void }) {
   return (
     <StateView
       emoji="🙈"
+      art={<PeekingSnowman />}
       title={`No peeking, ${ownerName}!`}
       actions={
         <>
@@ -112,10 +115,10 @@ function ItemCard({ item, index, closed, ownerName, onClaim, onRelease, releasin
     <Badge>Available</Badge>
   );
   return (
-    <Card flush lift className={`flex h-full flex-col ${item.removed ? "opacity-70" : ""} ${item.mine ? "ring-2 ring-gold" : ""}`}>
+    <Card flush lift cap className={`flex h-full flex-col ${item.removed ? "opacity-70" : ""} ${item.mine ? "ring-2 ring-gold" : ""}`}>
       <div className="relative">
         <ItemImage src={item.imageUrl} index={index} className="h-44 w-full" />
-        <div className="absolute left-2 top-2">{badge}</div>
+        <div className="absolute left-2 top-4">{badge}</div>
       </div>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex-1">
@@ -210,28 +213,33 @@ export function GiverView() {
   };
 
   return (
-    <div className="flex flex-col gap-6 pt-2">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="font-hand text-2xl text-cranberry">{list.ownerName}'s wishlist</p>
-          <h1 className="text-4xl sm:text-5xl">{list.title}</h1>
-          <p className="mt-1 text-ink-soft">Unwraps on {formatDate(list.unwrapAt)}</p>
-        </div>
-        {!closed && <Countdown to={list.unwrapAt} onDone={() => void reload()} />}
-      </header>
+    <div className="flex flex-col gap-6 pt-6">
+      <Hero>
+        <header className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 pb-2 pt-2 sm:flex-row sm:items-end sm:justify-between sm:px-6">
+          <div>
+            <p className="font-hand text-2xl text-kicker">{list.ownerName}'s wishlist</p>
+            <h1 className="uw-frosty text-4xl sm:text-5xl">{list.title}</h1>
+            <p className="mt-1 text-ink-soft">Unwraps on {formatDate(list.unwrapAt)}</p>
+          </div>
+          {!closed && <Countdown to={list.unwrapAt} onDone={() => void reload()} />}
+        </header>
+      </Hero>
 
       {closed ? (
-        <div className="rounded-2xl p-4 font-semibold text-[#6b4d0a]" role="status" style={{ background: "var(--uw-gold-wash)" }}>
+        <div className="uw-banner uw-banner--gold font-semibold" role="status">
           🎀 Claiming is closed — {list.ownerName} has unwrapped!
         </div>
       ) : (
-        <p className="rounded-2xl border border-evergreen/20 bg-[var(--uw-green-wash)] p-4 text-evergreen">
-          <strong>Your secret is safe.</strong> {list.ownerName} can't see who claimed what until unwrap day.
+        <p className="uw-banner uw-banner--secret">
+          <span aria-hidden="true">🤐</span>
+          <span>
+            <strong>Your secret is safe.</strong> {list.ownerName} can't see who claimed what until unwrap day.
+          </span>
         </p>
       )}
 
       {items.length === 0 ? (
-        <StateView emoji="🕯️" title="Nothing here yet">
+        <StateView emoji="❄️" title="Nothing here yet">
           {list.ownerName} hasn't added any ideas. Check back soon, this page updates by itself.
         </StateView>
       ) : (

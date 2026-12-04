@@ -22,7 +22,7 @@ export function Countdown({ to, onDone }: { to: string; onDone?: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done]);
 
-  if (done) return <p className="font-display text-xl font-bold text-cranberry">Unwrap day is here! 🎉</p>;
+  if (done) return <p className="font-display text-xl font-bold text-kicker">Unwrap day is here! 🎉</p>;
   const { days, hours, minutes, seconds } = parts(target - now);
   const cells: Array<[number, string]> = [
     [days, "days"],
@@ -33,9 +33,9 @@ export function Countdown({ to, onDone }: { to: string; onDone?: () => void }) {
   return (
     <div role="timer" aria-label={`${days} days, ${hours} hours and ${minutes} minutes until unwrap day`} className="flex gap-2">
       {cells.map(([value, label]) => (
-        <div key={label} className="min-w-14 rounded-xl border border-line bg-paper px-2 py-1.5 text-center shadow-sm">
-          <div className="font-display text-2xl font-bold tabular-nums leading-none text-evergreen">{String(value).padStart(2, "0")}</div>
-          <div className="mt-1 text-[0.68rem] font-semibold uppercase tracking-wider text-ink-soft">{label}</div>
+        <div key={label} className="uw-count">
+          <b>{String(value).padStart(2, "0")}</b>
+          <span>{label}</span>
         </div>
       ))}
     </div>

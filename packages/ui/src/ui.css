@@ -1,4 +1,5 @@
-/* Component styles for @unwrapped/ui. Plain CSS so the primitives work without Tailwind scanning. */
+/* Component styles for @unwrapped/ui. Plain CSS so the primitives work without Tailwind scanning.
+   Theme: a snowy holiday evening. Frosted cards, cranberry buttons with a soft glow, icy focus rings. */
 
 /* ---------- Button ---------- */
 .uw-btn {
@@ -17,30 +18,35 @@
   text-decoration: none;
   cursor: pointer;
   user-select: none;
-  transition: transform 0.15s var(--uw-ease-spring), background-color 0.15s, box-shadow 0.15s, border-color 0.15s;
+  transition: transform 0.15s var(--uw-ease-spring), background-color 0.15s, box-shadow 0.2s, border-color 0.15s;
 }
 .uw-btn:active:not(:disabled) { transform: scale(0.97); }
 .uw-btn:disabled { cursor: not-allowed; opacity: 0.55; }
 .uw-btn--primary {
-  background: var(--uw-green);
+  background: linear-gradient(180deg, #c72f49, #a8233b);
   color: #fff;
-  box-shadow: 0 2px 0 var(--uw-green-deep), 0 6px 14px rgb(31 77 58 / 0.25);
+  box-shadow: 0 2px 0 #7d1628, 0 6px 18px rgb(179 38 62 / 0.4), 0 0 0 0 rgb(179 38 62 / 0);
 }
-.uw-btn--primary:hover:not(:disabled) { background: #265c46; color: #fff; transform: translateY(-1px); }
+.uw-btn--primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #d3364f, #b02840);
+  color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 0 #7d1628, 0 8px 26px rgb(214 70 93 / 0.55), 0 0 0 4px rgb(214 70 93 / 0.15);
+}
 .uw-btn--secondary {
-  background: var(--uw-paper);
+  background: rgb(255 255 255 / 0.75);
   color: var(--uw-green);
   border-color: var(--uw-green);
 }
 .uw-btn--secondary:hover:not(:disabled) { background: var(--uw-green-wash); color: var(--uw-green-deep); }
 .uw-btn--ghost { background: transparent; color: var(--uw-ink); }
-.uw-btn--ghost:hover:not(:disabled) { background: rgb(43 38 34 / 0.07); color: var(--uw-ink); }
+.uw-btn--ghost:hover:not(:disabled) { background: rgb(47 127 200 / 0.12); color: var(--uw-ink); }
 .uw-btn--danger {
-  background: var(--uw-cranberry);
+  background: linear-gradient(180deg, #a8233b, #8a1b2f);
   color: #fff;
-  box-shadow: 0 2px 0 var(--uw-cranberry-deep), 0 6px 14px rgb(179 38 62 / 0.25);
+  box-shadow: 0 2px 0 #62101f, 0 6px 16px rgb(143 29 49 / 0.35);
 }
-.uw-btn--danger:hover:not(:disabled) { background: var(--uw-cranberry-deep); color: #fff; }
+.uw-btn--danger:hover:not(:disabled) { background: #7a172a; color: #fff; }
 .uw-btn--sm { min-height: 44px; padding: 0.4rem 0.9rem; font-size: 0.9rem; }
 .uw-btn--lg { padding: 0.85rem 1.75rem; font-size: 1.08rem; }
 .uw-btn--block { display: flex; width: 100%; }
@@ -57,17 +63,48 @@
 }
 @keyframes uw-spin { to { transform: rotate(360deg); } }
 
-/* ---------- Card ---------- */
+/* On the night sky the secondary and ghost buttons flip to light. */
+.uw-dark .uw-btn--secondary { background: rgb(255 255 255 / 0.08); color: #fff; border-color: var(--uw-ice); }
+.uw-dark .uw-btn--secondary:hover:not(:disabled) { background: rgb(255 255 255 / 0.18); color: #fff; }
+.uw-dark .uw-btn--ghost { color: var(--uw-frost); }
+.uw-dark .uw-btn--ghost:hover:not(:disabled) { background: rgb(255 255 255 / 0.12); color: #fff; }
+
+/* ---------- Card: frosted glass with an optional snow cap ---------- */
 .uw-card {
-  background: var(--uw-paper);
+  position: relative;
+  background: #f6fafe; /* solid fallback */
   border: 1px solid var(--uw-line);
   border-radius: var(--uw-radius);
-  box-shadow: var(--uw-shadow-sm);
+  box-shadow: var(--uw-shadow-sm), inset 0 1px 0 rgb(255 255 255 / 0.9);
   padding: 1.25rem;
 }
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .uw-card {
+    background: rgb(255 255 255 / 0.68);
+    -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    backdrop-filter: blur(14px) saturate(1.3);
+  }
+}
 .uw-card--lift { transition: transform 0.25s var(--uw-ease-spring), box-shadow 0.25s; }
-.uw-card--lift:hover { transform: translateY(-4px); box-shadow: var(--uw-shadow-lift); }
+.uw-card--lift:hover { transform: translateY(-4px); box-shadow: var(--uw-shadow-lift), inset 0 1px 0 rgb(255 255 255 / 0.9); }
 .uw-card--flush { padding: 0; overflow: hidden; }
+
+/* Snow cap: a lumpy drift along the top edge. */
+.uw-card--cap::before,
+.uw-modal::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: -9px;
+  left: 24px;
+  right: 24px;
+  height: 18px;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='18' viewBox='0 0 160 18'%3E%3Cpath fill='white' d='M0 18V9Q8 2 20 8Q30 13 42 6Q56-1 70 8Q82 14 96 7Q110 1 124 9Q136 14 148 7Q155 4 160 9V18Z'/%3E%3Cpath fill='white' d='M34 11v5a2.4 2.4 0 0 0 4.8 0v-5ZM106 10v6a2.4 2.4 0 0 0 4.8 0v-6Z'/%3E%3C/svg%3E") 0 0 / 160px 18px repeat-x;
+  filter: drop-shadow(0 -1px 1px rgb(110 160 210 / 0.35)) drop-shadow(0 2px 2px rgb(20 50 90 / 0.1));
+}
+.uw-card--flush.uw-card--cap::before { top: -1px; left: 0; right: 0; }
+.uw-modal::before { top: -1px; left: 0; right: 0; border-radius: 20px 20px 0 0; }
 
 /* ---------- Fields ---------- */
 .uw-field { display: flex; flex-direction: column; gap: 0.35rem; }
@@ -78,18 +115,19 @@
   width: 100%;
   min-height: 46px;
   padding: 0.6rem 0.85rem;
-  border: 2px solid var(--uw-line);
+  border: 2px solid #7a96b5;
   border-radius: 12px;
   background: #fff;
-  color: var(--uw-ink);
+  color: #14233d;
   font: inherit;
   font-size: 1rem; /* 16px stops iOS zooming on focus */
   box-sizing: border-box;
+  box-shadow: inset 0 1px 2px rgb(20 50 90 / 0.08);
   transition: border-color 0.15s, box-shadow 0.15s;
 }
-.uw-input::placeholder { color: #9a8f84; }
-.uw-input:hover { border-color: #d6c6af; }
-.uw-input:focus { outline: none; border-color: var(--uw-green); box-shadow: 0 0 0 4px rgb(31 77 58 / 0.15); }
+.uw-input::placeholder { color: #5b6e86; }
+.uw-input:hover { border-color: #5f7fa3; }
+.uw-input:focus { outline: none; border-color: var(--uw-focus); box-shadow: 0 0 0 4px rgb(47 127 200 / 0.22); }
 .uw-input[aria-invalid="true"] { border-color: var(--uw-cranberry); }
 textarea.uw-input { min-height: 96px; resize: vertical; }
 
@@ -102,8 +140,9 @@ textarea.uw-input { min-height: 96px; resize: vertical; }
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: rgb(31 26 22 / 0.5);
-  backdrop-filter: blur(3px);
+  background: rgb(10 20 42 / 0.66);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
   animation: uw-fade 0.2s ease-out;
 }
 .uw-modal {
@@ -112,14 +151,22 @@ textarea.uw-input { min-height: 96px; resize: vertical; }
   max-height: min(90dvh, 44rem);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 1.5rem;
-  background: var(--uw-paper);
+  padding: 1.75rem 1.5rem 1.5rem;
+  background: #f4f9fe;
+  border: 1px solid rgb(255 255 255 / 0.7);
   border-radius: 20px;
-  box-shadow: var(--uw-shadow-lift);
+  box-shadow: var(--uw-shadow-lift), 0 0 0 1px rgb(207 227 245 / 0.35), 0 0 60px rgb(120 175 235 / 0.25);
   animation: uw-pop 0.28s var(--uw-ease-spring);
 }
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .uw-modal {
+    background: rgb(248 252 255 / 0.97);
+    -webkit-backdrop-filter: blur(18px) saturate(1.3);
+    backdrop-filter: blur(18px) saturate(1.3);
+  }
+}
 .uw-modal__title { font-size: 1.4rem; padding-right: 2.5rem; margin-bottom: 0.25rem; }
-.uw-modal__close { position: absolute; top: 0.6rem; right: 0.6rem; }
+.uw-modal__close { position: absolute; top: 0.8rem; right: 0.6rem; }
 .uw-modal__body { margin-top: 1rem; display: flex; flex-direction: column; gap: 1rem; }
 .uw-modal__grab { display: none; }
 @media (max-width: 640px) {
@@ -131,13 +178,14 @@ textarea.uw-input { min-height: 96px; resize: vertical; }
     padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
     animation: uw-slide-up 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
   }
+  .uw-modal::before { border-radius: 24px 24px 0 0; }
   .uw-modal__grab {
     display: block;
     width: 44px;
     height: 5px;
     margin: -0.5rem auto 0.9rem;
     border-radius: 3px;
-    background: var(--uw-line);
+    background: #9db6d1;
   }
 }
 @keyframes uw-fade { from { opacity: 0; } }
@@ -166,14 +214,15 @@ textarea.uw-input { min-height: 96px; resize: vertical; }
   max-width: min(100%, 26rem);
   padding: 0.75rem 1rem;
   border-radius: 14px;
-  background: var(--uw-ink);
+  background: #14264a;
+  border: 1px solid rgb(207 227 245 / 0.4);
   color: #fff;
   font-weight: 550;
-  box-shadow: var(--uw-shadow-lift);
+  box-shadow: var(--uw-shadow-lift), 0 0 24px rgb(120 175 235 / 0.25);
   animation: uw-toast-in 0.35s var(--uw-ease-spring);
 }
-.uw-toast--success { background: var(--uw-green); }
-.uw-toast--error { background: var(--uw-cranberry-deep); }
+.uw-toast--success { background: #1b5a43; border-color: rgb(160 225 190 / 0.5); }
+.uw-toast--error { background: #8f1d31; border-color: rgb(255 170 185 / 0.5); }
 .uw-toast__close {
   flex: none;
   min-width: 32px;
@@ -185,7 +234,7 @@ textarea.uw-input { min-height: 96px; resize: vertical; }
   font-size: 1.2rem;
   line-height: 1;
   cursor: pointer;
-  opacity: 0.75;
+  opacity: 0.8;
 }
 .uw-toast__close:hover { opacity: 1; background: rgb(255 255 255 / 0.15); }
 @keyframes uw-toast-in { from { opacity: 0; transform: translateY(16px) scale(0.95); } }
@@ -212,10 +261,10 @@ textarea.uw-input { min-height: 96px; resize: vertical; }
   height: 0.38rem;
   margin-top: -0.19rem;
   border-radius: 50%;
-  background: var(--uw-paper);
+  background: #fff;
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
-.uw-badge--taken { background: #ece5db; color: #5c534a; }
+.uw-badge--taken { background: #dfe7f0; color: #3f4f64; }
 .uw-badge--mine { background: var(--uw-gold-wash); color: var(--uw-gold-deep); }
 .uw-badge--alert { background: var(--uw-cranberry-wash); color: var(--uw-cranberry-deep); }
 
@@ -223,9 +272,10 @@ textarea.uw-input { min-height: 96px; resize: vertical; }
 .uw-skeleton {
   display: block;
   border-radius: 10px;
-  background: linear-gradient(100deg, #efe6d8 30%, #f8f1e6 50%, #efe6d8 70%) 0 0 / 220% 100%;
+  background: linear-gradient(100deg, #d5e5f4 30%, #eef6fd 50%, #d5e5f4 70%) 0 0 / 220% 100%;
   animation: uw-shimmer 1.4s linear infinite;
 }
+.uw-dark .uw-skeleton { background: linear-gradient(100deg, rgb(255 255 255 / 0.1) 30%, rgb(255 255 255 / 0.22) 50%, rgb(255 255 255 / 0.1) 70%) 0 0 / 220% 100%; }
 @keyframes uw-shimmer { to { background-position: -220% 0; } }
 
 /* ---------- Ribbon divider ---------- */
@@ -242,7 +292,7 @@ textarea.uw-input { min-height: 96px; resize: vertical; }
   height: 6px;
   border-radius: 3px;
   background:
-    repeating-linear-gradient(90deg, transparent 0 8px, rgb(255 255 255 / 0.28) 8px 10px),
+    repeating-linear-gradient(90deg, transparent 0 8px, rgb(255 255 255 / 0.4) 8px 10px),
     var(--uw-cranberry);
   opacity: 0.85;
 }
@@ -258,6 +308,27 @@ textarea.uw-input { min-height: 96px; resize: vertical; }
   perspective: 800px;
   width: 100%;
 }
+/* Warm lamp-light pooled under every present, on a little drift of snow. */
+.uw-gift::before,
+.uw-gift::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
+.uw-gift::before {
+  left: -16%;
+  right: -16%;
+  bottom: -16%;
+  height: 42%;
+  background: radial-gradient(ellipse at 50% 50%, rgb(255 208 128 / 0.7), rgb(255 168 78 / 0.22) 48%, transparent 72%);
+  animation: uw-glow 3.6s ease-in-out infinite;
+}
+.uw-gift::after {
+  left: -6%;
+  right: -6%;
+  bottom: -5%;
+  height: 15%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 20%, #fff, #dcebf8 62%, #b6d2ec);
+  box-shadow: 0 6px 18px rgb(255 200 120 / 0.28);
+}
+@keyframes uw-glow { 0%, 100% { opacity: 0.72; } 50% { opacity: 1; } }
 .uw-gift__reveal {
   position: absolute;
   inset: 6% 3% 3%;
@@ -287,7 +358,7 @@ textarea.uw-input { min-height: 96px; resize: vertical; }
   cursor: pointer;
   border-radius: 14px;
 }
-.uw-gift__trigger:focus-visible { outline: 3px solid var(--uw-gold); outline-offset: 4px; }
+.uw-gift__trigger:focus-visible { outline: 3px solid var(--uw-focus); outline-offset: 6px; }
 .uw-gift__box { position: absolute; inset: 0; transform-style: preserve-3d; pointer-events: none; }
 .uw-gift__body,
 .uw-gift__lid {
@@ -427,4 +498,5 @@ textarea.uw-input { min-height: 96px; resize: vertical; }
   .uw-overlay, .uw-modal, .uw-toast { animation: none; }
   .uw-btn, .uw-card--lift { transition: none; }
   .uw-skeleton { animation: none; }
+  .uw-gift::before { animation: none; }
 }

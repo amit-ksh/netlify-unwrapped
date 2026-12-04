@@ -20,6 +20,7 @@ import { OwnerOnly } from "../components/OwnerOnly";
 import { SharePanel } from "../components/SharePanel";
 import { PageSkeleton } from "../components/Skeletons";
 import { StateView } from "../components/StateView";
+import { Hero } from "../components/Hero";
 
 const toDraft = (i: ItemBase): ItemDraft => ({ title: i.title, url: i.url ?? "", imageUrl: i.imageUrl ?? "", priceText: i.priceText ?? "", note: i.note ?? "" });
 
@@ -151,14 +152,16 @@ export function ManageView() {
     });
 
   return (
-    <div className="flex flex-col gap-6 pt-2">
-      <header>
-        <p className="font-hand text-2xl text-cranberry">Your wishlist</p>
-        <h1 className="text-4xl sm:text-5xl">{list.title}</h1>
-        <p className="mt-1 text-ink-soft">Unwraps on {formatDate(list.unwrapAt)}</p>
-      </header>
+    <div className="flex flex-col gap-6 pt-6">
+      <Hero>
+        <header className="mx-auto w-full max-w-5xl px-4 pb-2 pt-2 sm:px-6">
+          <p className="font-hand text-2xl text-kicker">Your wishlist</p>
+          <h1 className="uw-frosty text-4xl sm:text-5xl">{list.title}</h1>
+          <p className="mt-1 text-ink-soft">Unwraps on {formatDate(list.unwrapAt)}</p>
+        </header>
+      </Hero>
 
-      <p className="flex items-start gap-3 rounded-2xl border border-gold/50 p-4 font-semibold" style={{ background: "var(--uw-gold-wash)" }}>
+      <p className="uw-banner uw-banner--gold font-semibold">
         <span aria-hidden="true">🤫</span>
         <span>Claims are hidden from you — that's the point. Add ideas, share the link, and wait for the big day.</span>
       </p>
@@ -185,7 +188,7 @@ export function ManageView() {
         </div>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-4 lg:order-2">
-          <Card className="flex min-w-0 flex-col items-start gap-3">
+          <Card cap className="flex min-w-0 flex-col items-start gap-3 pt-6">
             <h2 className="text-xl">Countdown to unwrap</h2>
             <Countdown to={list.unwrapAt} onDone={() => void reload()} />
             <Button variant="secondary" onClick={() => setConfirmingUnwrap(true)} disabled={items.length === 0}>

@@ -55,7 +55,7 @@ export function AddItem({ slug, onAdded }: { slug: string; onAdded: (item: ItemB
   };
 
   return (
-    <Card className="flex flex-col gap-4">
+    <Card cap className="flex flex-col gap-4 pt-6">
       <h2 className="text-xl">Add a gift idea</h2>
       {step.kind === "link" ? (
         <>

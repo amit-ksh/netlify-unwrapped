@@ -1,9 +1,9 @@
 import { useState } from "react";
 
 const PLACEHOLDERS = [
-  "repeating-linear-gradient(45deg, #e3efe7 0 10px, #f3f9f5 10px 20px)",
+  "repeating-linear-gradient(45deg, #dcefe4 0 10px, #eef8f2 10px 20px)",
   "radial-gradient(circle, #f4c9d0 0 3px, transparent 3.6px) 0 0 / 18px 18px, #fbe9ec",
-  "repeating-linear-gradient(90deg, #fbf0d6 0 12px, #fff8e6 12px 24px)",
+  "repeating-linear-gradient(90deg, #d6e7f8 0 12px, #eaf3fc 12px 24px)",
 ];
 
 /** The product photo, or a patterned paper placeholder when there is none (or it fails to load). */

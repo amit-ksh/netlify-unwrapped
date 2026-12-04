@@ -4,11 +4,11 @@ export const GIFT_PATTERNS = ["stripes", "dots", "plaid", "stars"] as const;
 
 // [paper, pattern ink, ribbon]
 const PALETTES: ReadonlyArray<readonly [string, string, string]> = [
-  ["#1f4d3a", "#f3e3b5", "#b3263e"],
   ["#b3263e", "#fbe9d0", "#d9a441"],
+  ["#1f4d3a", "#f3e3b5", "#b3263e"],
+  ["#dbe9f7", "#3a5f94", "#b3263e"],
+  ["#3d62a0", "#e3edf9", "#f0c35a"],
   ["#f6ecd9", "#1f4d3a", "#b3263e"],
-  ["#2f4b7c", "#dfe8f5", "#d9a441"],
-  ["#d9a441", "#fff3d1", "#1f4d3a"],
 ];
 
 export interface GiftBoxProps {

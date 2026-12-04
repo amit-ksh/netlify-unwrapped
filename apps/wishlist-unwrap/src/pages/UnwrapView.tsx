@@ -12,6 +12,7 @@ import { ItemImage } from "../components/ItemImage";
 import { LoadFailed } from "../components/LoadFailed";
 import { OwnerOnly } from "../components/OwnerOnly";
 import { PageSkeleton } from "../components/Skeletons";
+import { Hero } from "../components/Hero";
 
 const STAGGER_MS = 420;
 
@@ -93,19 +94,20 @@ export function UnwrapView() {
   };
 
   return (
-    <div className="flex flex-col gap-6 pt-2">
-      <header className="flex flex-col gap-4 text-center sm:text-left">
+    <div className="flex flex-col gap-6 pt-6">
+      <Hero>
+      <header className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 pb-2 pt-2 text-center sm:px-6 sm:text-left">
         <div>
-          <p className="font-hand text-2xl text-cranberry">It's unwrap day, {list.ownerName}!</p>
-          <h1 className="text-4xl sm:text-5xl">{list.title}</h1>
+          <p className="font-hand text-3xl text-kicker">It's unwrap day, {list.ownerName}!</p>
+          <h1 className="uw-frosty text-4xl sm:text-5xl">{list.title}</h1>
         </div>
         <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
           <div className="w-full max-w-xs">
             <p className="mb-1.5 text-sm font-bold" aria-live="polite">
               {opened.size} of {total} unwrapped
             </p>
-            <div className="h-2.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={opened.size} aria-label="Gifts unwrapped">
-              <div className="h-full rounded-full bg-cranberry transition-[width] duration-500" style={{ width: `${total ? (opened.size / total) * 100 : 0}%` }} />
+            <div className="uw-progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={opened.size} aria-label="Gifts unwrapped">
+              <div style={{ width: `${total ? (opened.size / total) * 100 : 0}%` }} />
             </div>
           </div>
           <div className="flex flex-wrap justify-center gap-2">
@@ -118,14 +120,15 @@ export function UnwrapView() {
           </div>
         </div>
       </header>
+      </Hero>
 
-      <ul className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-8 p-0 md:grid-cols-3 lg:gap-x-8">
+      <ul className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-10 p-0 pt-2 md:grid-cols-3 lg:gap-x-8">
         {items.map((item, index) => (
-          <li key={item.id} className="flex flex-col gap-3" ref={(el) => void (el ? tiles.current.set(item.id, el) : tiles.current.delete(item.id))}>
+          <li key={item.id} className="flex flex-col gap-4" ref={(el) => void (el ? tiles.current.set(item.id, el) : tiles.current.delete(item.id))}>
             <GiftBox index={index} open={opened.has(item.id)} onOpen={() => open(item)} label={`Unwrap gift ${index + 1} of ${total}`}>
               <Revealed item={item} index={index} />
             </GiftBox>
-            {opened.has(item.id) ? <Caption item={item} /> : <p className="text-center text-sm text-ink-soft">Tap to unwrap</p>}
+            {opened.has(item.id) ? <Caption item={item} /> : <p className="mt-2 text-center text-sm font-semibold text-ink-soft">Tap to unwrap</p>}
           </li>
         ))}
       </ul>

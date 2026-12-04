@@ -11,7 +11,7 @@ export function SharePanel({ slug, ownerName, title }: { slug: string; ownerName
   const share = () => navigator.share({ title, text, url: link }).catch(() => undefined); // dismissing the sheet rejects
 
   return (
-    <Card className="flex flex-col gap-3">
+    <Card cap className="flex flex-col gap-3 pt-6">
       <h2 className="text-xl">Share with your people</h2>
       <p className="text-sm text-ink-soft">Anyone with this link can claim gifts. They can't see your list's secrets, and you won't see theirs.</p>
       <textarea readOnly aria-label="Share link" value={link} onFocus={(e) => e.target.select()} className="uw-input uw-share-link" />

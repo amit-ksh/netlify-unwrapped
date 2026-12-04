@@ -6,6 +6,7 @@ import { createDemo, createList, errorMessage } from "../lib/api";
 import { defaultUnwrapDate, toDateInput, unwrapIso } from "../lib/format";
 import { getGiverName, getMyLists, rememberList, setOwnerKey } from "../lib/storage";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { Hero } from "../components/Hero";
 
 const STEPS = [
   { emoji: "📝", title: "List it", text: "Paste links to the things you'd love. We grab the photo and price." },
@@ -20,13 +21,13 @@ function HeroGift() {
     setTimeout(() => setOpen(false), 2600);
   };
   return (
-    <div className="mx-auto w-48 sm:w-60">
+    <div className="mx-auto w-36 sm:w-56">
       <GiftBox index={0} open={open} onOpen={pop} label="Peek inside the sample gift">
         <span className="text-6xl" aria-hidden="true">
           🧣
         </span>
       </GiftBox>
-      <p className="mt-2 text-center font-hand text-xl text-ink-soft">{open ? "Ooh, cosy!" : "Go on, tap it"}</p>
+      <p className="mt-8 text-center font-hand text-2xl text-ink-soft">{open ? "Ooh, cosy!" : "Go on, tap it"}</p>
     </div>
   );
 }
@@ -116,38 +117,38 @@ export function Home() {
   };
 
   return (
-    <div className="pt-4 sm:pt-10">
-      <section className="grid items-center gap-8 md:grid-cols-[1.3fr_1fr]">
-        <div className="flex flex-col gap-5">
-          <p className="inline-flex w-fit items-center gap-2 rounded-full bg-gold/25 px-3 py-1 text-sm font-bold text-[#6b4d0a]">🎄 No sign-up. Ready in a minute.</p>
-          <h1 className="text-[2.6rem] leading-[1.05] sm:text-6xl">
-            Make a wishlist <span className="text-cranberry">nobody can spoil.</span>
-          </h1>
-          <p className="max-w-xl text-lg text-ink-soft">Friends claim gifts in secret so nobody doubles up, and you stay surprised until unwrap day.</p>
-          <div className="flex flex-wrap gap-3">
-            <Button size="lg" variant="secondary" onClick={tryDemo} loading={demoBusy}>
-              Try the demo
-            </Button>
-            <a href="#create" className="uw-btn uw-btn--ghost uw-btn--lg">
-              Start my list ↓
-            </a>
+    <div className="pt-8">
+      <Hero>
+        <section className="mx-auto grid w-full max-w-5xl items-center gap-6 px-4 pb-2 pt-2 sm:px-6 md:grid-cols-[1.3fr_1fr] md:gap-8">
+          <div className="flex flex-col gap-4 sm:gap-5">
+            <p className="uw-pill">🎄 No sign-up. Ready in a minute.</p>
+            <h1 className="uw-frosty text-[2.5rem] leading-[1.05] sm:text-6xl">
+              Make a wishlist <span className="uw-warm">nobody can spoil.</span>
+            </h1>
+            <p className="max-w-xl text-lg text-ink-soft">Friends claim gifts in secret so nobody doubles up, and you stay surprised until unwrap day.</p>
+            <div className="flex flex-wrap gap-3">
+              <Button size="lg" onClick={tryDemo} loading={demoBusy}>
+                Try the demo
+              </Button>
+              <a href="#create" className="uw-btn uw-btn--secondary uw-btn--lg">
+                Start my list ↓
+              </a>
+            </div>
           </div>
-        </div>
-        <HeroGift />
-      </section>
+          <HeroGift />
+        </section>
+      </Hero>
 
-      <RibbonDivider className="my-10" />
-
-      <section aria-labelledby="how" className="mb-12">
+      <section aria-labelledby="how" className="mb-4">
         <h2 id="how" className="uw-sr-only">
           How it works
         </h2>
-        <ol className="m-0 grid list-none gap-4 p-0 sm:grid-cols-3">
+        <ol className="m-0 grid list-none gap-5 p-0 sm:grid-cols-3">
           {STEPS.map((s, i) => (
             <li key={s.title}>
-              <Card lift className="h-full">
+              <Card lift cap className="h-full pt-6">
                 <div className="mb-2 flex items-center gap-3">
-                  <span className="grid size-10 place-items-center rounded-full bg-evergreen font-display text-lg font-bold text-white">{i + 1}</span>
+                  <span className="grid size-10 place-items-center rounded-full bg-evergreen font-display text-lg font-bold text-white shadow-[0_0_0_3px_rgb(31_77_58/0.15)]">{i + 1}</span>
                   <span className="text-3xl" aria-hidden="true">
                     {s.emoji}
                   </span>
@@ -160,8 +161,11 @@ export function Home() {
         </ol>
       </section>
 
+      <RibbonDivider className="my-10" />
+
+
       <section id="create" aria-labelledby="create-title" className="mx-auto max-w-lg scroll-mt-6">
-        <Card className="p-6 sm:p-8">
+        <Card cap className="p-6 pt-8 sm:p-8 sm:pt-10">
           <h2 id="create-title" className="mb-6 text-2xl">
             Start your wishlist
           </h2>

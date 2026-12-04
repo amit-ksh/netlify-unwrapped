@@ -4,6 +4,206 @@
 
 html, body { overflow-x: clip; } /* safety net: never scroll sideways */
 
+:root {
+  --uw-pine: #1f4d3a;
+  --uw-ground: #cfe3f5;
+  --uw-ground-2: #d6e7f6;
+  --hill-h: 84px;
+}
+@media (min-width: 640px) { :root { --hill-h: 132px; } }
+
+/* ============ The night sky ============ */
+.uw-shell { position: relative; }
+.uw-sky {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(180deg, #0e1b33 0, #15284a 45%, #22427a 100%);
+}
+.uw-sky__bar, .uw-sky__hero { position: relative; z-index: 2; }
+.uw-sky__hero { padding-bottom: calc(var(--hill-h) * 1.05); }
+.uw-hill {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: var(--hill-h);
+  pointer-events: none;
+}
+.uw-pines { height: 64px; margin-top: -6px; pointer-events: none; }
+@media (min-width: 640px) { .uw-pines { height: 90px; } }
+
+/* On unwrap day the whole page is the night sky. */
+.is-night {
+  --uw-pine: #0a1b2a;
+  --uw-ground: #a9c9e8;
+  --uw-ground-2: #cfe3f5;
+  background: linear-gradient(180deg, #0e1b33 0, #15284a 55%, #1b2f55 100%);
+}
+.is-night .uw-sky { background: none; }
+.is-night .uw-hill { display: none; }
+.is-night .uw-sky__hero { padding-bottom: 0.5rem; }
+.is-night .uw-fx { position: fixed; z-index: 0; }
+
+/* Stars, moon, snow. Transform and opacity only, so it all stays on the compositor. */
+.uw-fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.uw-fx > i { position: absolute; display: block; pointer-events: none; }
+.uw-stars {
+  inset: 0;
+  background:
+    radial-gradient(1.6px 1.6px at 6% 14%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 14% 38%, #dcebff, transparent),
+    radial-gradient(1.8px 1.8px at 23% 10%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 31% 30%, #fff, transparent),
+    radial-gradient(1.6px 1.6px at 44% 16%, #ffeec2, transparent),
+    radial-gradient(1.2px 1.2px at 52% 42%, #fff, transparent),
+    radial-gradient(1.8px 1.8px at 63% 12%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 71% 34%, #dcebff, transparent),
+    radial-gradient(1.6px 1.6px at 83% 22%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 91% 44%, #fff, transparent),
+    radial-gradient(1.6px 1.6px at 96% 12%, #ffeec2, transparent);
+  animation: uw-twinkle 4.2s ease-in-out infinite alternate;
+}
+.uw-stars--b {
+  background:
+    radial-gradient(1.4px 1.4px at 10% 26%, #fff, transparent),
+    radial-gradient(1.8px 1.8px at 19% 52%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 27% 20%, #dcebff, transparent),
+    radial-gradient(1.6px 1.6px at 38% 46%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 48% 8%, #fff, transparent),
+    radial-gradient(1.8px 1.8px at 58% 28%, #ffeec2, transparent),
+    radial-gradient(1.2px 1.2px at 68% 50%, #fff, transparent),
+    radial-gradient(1.6px 1.6px at 77% 8%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 87% 32%, #dcebff, transparent),
+    radial-gradient(1.8px 1.8px at 3% 48%, #fff, transparent);
+  animation-delay: -2.1s;
+  animation-duration: 3.4s;
+}
+@keyframes uw-twinkle { from { opacity: 0.25; } to { opacity: 1; } }
+
+.uw-moon {
+  top: 58px;
+  right: 5%;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  box-shadow: inset -10px -3px 0 0 #f6efcf, 0 0 34px 6px rgb(246 239 207 / 0.22);
+  transform: rotate(-18deg);
+}
+@media (min-width: 640px) { .uw-moon { top: 92px; right: 8%; width: 44px; height: 44px; box-shadow: inset -12px -3px 0 0 #f6efcf, 0 0 34px 6px rgb(246 239 207 / 0.22); } }
+
+.uw-snow {
+  left: -300px;
+  right: 0;
+  top: -600px;
+  bottom: 0;
+  background-size: 300px 600px;
+  will-change: transform;
+  animation: uw-fall 30s linear infinite;
+}
+.uw-snow--far {
+  background-image:
+    radial-gradient(1.5px 1.5px at 20px 40px, rgb(255 255 255 / 0.75), transparent),
+    radial-gradient(1.5px 1.5px at 90px 130px, rgb(255 255 255 / 0.6), transparent),
+    radial-gradient(1.5px 1.5px at 160px 250px, rgb(255 255 255 / 0.75), transparent),
+    radial-gradient(1.5px 1.5px at 240px 90px, rgb(255 255 255 / 0.6), transparent),
+    radial-gradient(1.5px 1.5px at 60px 340px, rgb(255 255 255 / 0.7), transparent),
+    radial-gradient(1.5px 1.5px at 200px 420px, rgb(255 255 255 / 0.6), transparent),
+    radial-gradient(1.5px 1.5px at 120px 520px, rgb(255 255 255 / 0.75), transparent),
+    radial-gradient(1.5px 1.5px at 270px 560px, rgb(255 255 255 / 0.6), transparent);
+}
+.uw-snow--mid {
+  background-size: 400px 800px;
+  animation-duration: 20s;
+  animation-name: uw-fall-mid;
+  top: -800px;
+  left: -400px;
+  background-image:
+    radial-gradient(2.5px 2.5px at 40px 60px, rgb(255 255 255 / 0.9), transparent),
+    radial-gradient(2.5px 2.5px at 300px 150px, rgb(255 255 255 / 0.85), transparent),
+    radial-gradient(2.5px 2.5px at 150px 300px, rgb(255 255 255 / 0.9), transparent),
+    radial-gradient(2.5px 2.5px at 350px 460px, rgb(255 255 255 / 0.8), transparent),
+    radial-gradient(2.5px 2.5px at 70px 560px, rgb(255 255 255 / 0.9), transparent),
+    radial-gradient(2.5px 2.5px at 230px 690px, rgb(255 255 255 / 0.85), transparent);
+}
+.uw-snow--near {
+  background-size: 520px 1040px;
+  animation-duration: 13s;
+  animation-name: uw-fall-near;
+  top: -1040px;
+  left: -520px;
+  background-image:
+    radial-gradient(4.5px 4.5px at 80px 110px, rgb(255 255 255 / 0.55), transparent),
+    radial-gradient(5.5px 5.5px at 400px 340px, rgb(255 255 255 / 0.5), transparent),
+    radial-gradient(4.5px 4.5px at 230px 590px, rgb(255 255 255 / 0.55), transparent),
+    radial-gradient(5.5px 5.5px at 470px 800px, rgb(255 255 255 / 0.5), transparent),
+    radial-gradient(4.5px 4.5px at 50px 930px, rgb(255 255 255 / 0.55), transparent);
+}
+@keyframes uw-fall { to { transform: translate3d(300px, 600px, 0); } }
+@keyframes uw-fall-mid { to { transform: translate3d(400px, 800px, 0); } }
+@keyframes uw-fall-near { to { transform: translate3d(520px, 1040px, 0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .uw-snow { display: none; }
+  .uw-stars { animation: none; opacity: 0.8; }
+  .uw-stars--b { opacity: 0.55; }
+}
+
+/* ============ String lights ============ */
+.uw-lights { position: absolute; z-index: 1; top: 0; left: 0; right: 0; height: 64px; pointer-events: none; overflow: hidden; }
+.uw-lights svg { position: absolute; inset: 0; display: block; }
+.uw-lights__glow { animation: uw-bulb 2.6s ease-in-out infinite alternate; }
+.uw-lights__glow--b { animation-delay: -1.3s; animation-duration: 3.1s; }
+@keyframes uw-bulb { from { opacity: 0.35; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .uw-lights__glow { animation: none; opacity: 0.8; } }
+.is-night .uw-lights { position: absolute; }
+
+/* Frosty headline: a slow icy shimmer, always readable. */
+.uw-frosty {
+  color: #fff;
+  background: linear-gradient(100deg, #fff 0, #fff 38%, #bfe0ff 50%, #fff 62%, #fff 100%) 0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: uw-frost 7s ease-in-out infinite;
+  padding-bottom: 0.12em;
+  filter: drop-shadow(0 2px 14px rgb(120 175 235 / 0.35));
+}
+.uw-frosty .uw-warm { -webkit-text-fill-color: transparent; background: linear-gradient(180deg, #ffe08a, #f6c760); -webkit-background-clip: text; background-clip: text; }
+@keyframes uw-frost { 0%, 55% { background-position: 100% 0; } 100% { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { .uw-frosty { animation: none; background-position: 0 0; } }
+
+/* Hero eyebrow pill */
+.uw-pill {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgb(246 199 96 / 0.45);
+  background: rgb(246 199 96 / 0.12);
+  color: #ffe19a;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+/* Countdown tiles */
+.uw-count {
+  min-width: 3.5rem;
+  padding: 0.4rem 0.5rem;
+  text-align: center;
+  border-radius: 14px;
+  border: 1px solid rgb(207 227 245 / 0.35);
+  background: rgb(255 255 255 / 0.1);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #fff;
+}
+.uw-count b { display: block; font-family: var(--uw-font-display); font-size: 1.5rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.uw-count span { display: block; margin-top: 0.25rem; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--uw-ice); }
+.uw-card .uw-count { background: #14264a; border-color: #2b4a7a; }
+
 /* Share link: monospace, wraps instead of truncating. */
 textarea.uw-share-link {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -15,7 +215,7 @@ textarea.uw-share-link {
   min-height: 46px; /* beats textarea.uw-input */
 }
 
-/* The handwritten message card shown under an opened gift. */
+/* The handwritten message card shown under an opened gift. Stays warm paper against the cold sky. */
 .uw-note {
   position: relative;
   box-sizing: border-box;
@@ -25,8 +225,9 @@ textarea.uw-share-link {
   margin-inline: auto;
   padding: 0.9rem 1rem 0.7rem;
   background: #fffbe8;
+  color: #2b2622;
   border-radius: 4px;
-  box-shadow: var(--uw-shadow-sm);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.25), 0 10px 24px rgb(0 0 0 / 0.25);
   transform: rotate(-1.2deg);
   background-image: repeating-linear-gradient(transparent 0 1.7rem, rgb(179 38 62 / 0.12) 1.7rem calc(1.7rem + 1px));
   text-align: left;
@@ -40,11 +241,31 @@ textarea.uw-share-link {
   width: 54px;
   height: 18px;
   transform: translateX(-50%) rotate(2deg);
-  background: rgb(217 164 65 / 0.55);
+  background: rgb(217 164 65 / 0.7);
 }
+.uw-note cite { color: #a01f36; }
 
 .uw-fade-up { animation: uw-fade-up 0.5s ease 0.45s both; }
 @keyframes uw-fade-up { from { opacity: 0; transform: translateY(10px); } }
 @media (prefers-reduced-motion: reduce) {
   .uw-fade-up { animation: uw-fade 0.4s ease 0.2s both; }
 }
+
+/* Unwrap progress */
+.uw-progress { height: 0.625rem; overflow: hidden; border-radius: 999px; background: rgb(255 255 255 / 0.16); }
+.uw-progress > div { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #e04661, #f6c760); box-shadow: 0 0 12px rgb(246 199 96 / 0.6); transition: width 0.5s; }
+
+/* Empty-state / info panels inside frosted cards */
+.uw-banner {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 1rem 1.1rem;
+  border-radius: 18px;
+  border: 1px solid var(--uw-line);
+  background: rgb(255 255 255 / 0.6);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.uw-banner--secret { border-color: rgb(31 77 58 / 0.35); background: rgb(220 239 228 / 0.8); color: #123a2a; }
+.uw-banner--gold { border-color: rgb(217 164 65 / 0.6); background: rgb(251 240 214 / 0.9); color: #4d3606; }

@@ -82,7 +82,7 @@ export interface CreateListResponse { slug: string; ownerKey: string } // manage
 export interface AddItemRequest {
   title: string;             // 1..120
   url?: string | null;       // http(s) only
-  imageUrl?: string | null;  // http(s) only
+  imageUrl?: string | null;  // an http(s) URL, OR an uploaded image path "/api/images/<key>" (see upload below)
   priceText?: string | null; // <= 30
   note?: string | null;      // <= 200
 }
@@ -94,7 +94,18 @@ export type UpdateItemRequest = Partial<AddItemRequest> & { position?: number };
 export interface PreviewRequest { slug: string; url: string }
 export interface PreviewResponse { title: string | null; imageUrl: string | null; priceText: string | null }
 
-// POST /api/items/:id/claim           [X-Giver-Token optional]
+// ---------- Photo upload (Netlify Blobs) ----------
+// POST /api/lists/:slug/images        [X-Owner-Key]
+//   Body: the raw image bytes (NOT multipart) with Content-Type image/jpeg | image/png | image/webp.
+//   Max 2 MB (the frontend downscales to <= 1200px and WebP/JPEG first). The server checks magic bytes.
+//   -> 201 UploadImageResponse. Use `imageUrl` as AddItemRequest.imageUrl / UpdateItemRequest.imageUrl.
+//   Errors: 400 bad_request (wrong type / magic bytes), 413 → bad_request "Image is too large", 401, 404, 429.
+export const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export interface UploadImageResponse { imageUrl: string } // "/api/images/<key>", same origin
+// GET /api/images/:key                no auth → the image bytes, Cache-Control: public, max-age=31536000, immutable
+
+// POST /api/items/:id/claim          [X-Giver-Token optional]
 export interface ClaimRequest {
   giverName: string;         // 1..40
   message?: string | null;   // <= 280, shown to the owner only at unwrap

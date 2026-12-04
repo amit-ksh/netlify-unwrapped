@@ -1,4 +1,5 @@
 import { Card, Skeleton } from "@unwrapped/ui";
+import { Hero } from "./Hero";
 
 export function ItemGridSkeleton({ count = 4 }: { count?: number }) {
   return (
@@ -22,10 +23,13 @@ export function ItemGridSkeleton({ count = 4 }: { count?: number }) {
 export function PageSkeleton() {
   return (
     <div role="status" aria-label="Loading" className="flex flex-col gap-6 pt-4">
-      <div className="flex flex-col gap-3">
-        <Skeleton width="45%" height="2.4rem" />
-        <Skeleton width="30%" />
-      </div>
+      <Hero>
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 pb-4 pt-2 sm:px-6" aria-hidden="true">
+          <Skeleton width="30%" height="1.4rem" />
+          <Skeleton width="55%" height="2.8rem" />
+          <Skeleton width="30%" />
+        </div>
+      </Hero>
       <ItemGridSkeleton />
     </div>
   );

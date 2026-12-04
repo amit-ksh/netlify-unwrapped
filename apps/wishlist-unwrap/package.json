@@ -12,6 +12,7 @@
     "test": "node scripts/embed-shell.mjs --if-missing && vitest run --pool=threads"
   },
   "dependencies": {
+    "@netlify/blobs": "^11.1.12",
     "@netlify/database": "^2.0.4",
     "@netlify/server": "^0.1.6",
     "@unwrapped/ui": "workspace:*",

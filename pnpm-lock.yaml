@@ -14,6 +14,9 @@ importers:
 
   apps/wishlist-unwrap:
     dependencies:
+      '@netlify/blobs':
+        specifier: ^11.1.12
+        version: 11.1.12(supports-color@11.0.0)
       '@netlify/database':
         specifier: ^2.0.4
         version: 2.0.4
