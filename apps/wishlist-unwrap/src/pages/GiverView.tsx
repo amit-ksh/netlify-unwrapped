@@ -73,7 +73,7 @@ function ClaimSheet({ slug, item, ownerName, onClose, onClaimed, onLost }: Claim
   };
 
   return (
-    <Modal open={!!item} onClose={onClose} title={item ? `Give "${item.title}"` : "Claim"}>
+    <Modal open={!!item} onClose={onClose} title={item ? `Give “${item.title}”` : "Claim"}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <Input label="Your first name" value={name} onChange={(e) => setName(e.target.value)} error={nameError} maxLength={40} autoComplete="given-name" />
         <Textarea
@@ -112,7 +112,7 @@ function ItemCard({ item, index, closed, ownerName, onClaim, onRelease, releasin
     <Badge>Available</Badge>
   );
   return (
-    <Card flush lift className={`flex h-full flex-col ${item.removed ? "opacity-70" : ""}`}>
+    <Card flush lift className={`flex h-full flex-col ${item.removed ? "opacity-70" : ""} ${item.mine ? "ring-2 ring-gold" : ""}`}>
       <div className="relative">
         <ItemImage src={item.imageUrl} index={index} className="h-44 w-full" />
         <div className="absolute left-2 top-2">{badge}</div>
@@ -225,7 +225,7 @@ export function GiverView() {
           🎀 Claiming is closed — {list.ownerName} has unwrapped!
         </div>
       ) : (
-        <p className="rounded-2xl bg-evergreen/10 p-4 text-evergreen">
+        <p className="rounded-2xl border border-evergreen/20 bg-[var(--uw-green-wash)] p-4 text-evergreen">
           <strong>Your secret is safe.</strong> {list.ownerName} can't see who claimed what until unwrap day.
         </p>
       )}

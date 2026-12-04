@@ -24,13 +24,13 @@ function Caption({ item }: { item: OwnerItemUnwrapped }) {
   const { gift } = item;
   return (
     <div className="uw-fade-up flex flex-col items-center gap-2 text-center" aria-live="polite">
-      <h3 className="text-lg leading-snug">{item.title}</h3>
+      <h3 className="break-words text-base leading-snug sm:text-lg">{item.title}</h3>
       {gift ? (
         <>
           <Badge tone="mine">from {gift.giverName}</Badge>
           {gift.message && (
-            <blockquote className="uw-note m-0 w-full">
-              <span className="font-hand text-2xl leading-tight">{gift.message}</span>
+            <blockquote className="uw-note m-0 mt-3 w-full">
+              <span className="font-hand text-xl leading-tight sm:text-2xl">{gift.message}</span>
               <cite className="mt-1 block font-hand text-lg not-italic text-cranberry">— {gift.giverName}</cite>
             </blockquote>
           )}

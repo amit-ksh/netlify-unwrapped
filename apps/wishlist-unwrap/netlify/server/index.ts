@@ -1,6 +1,8 @@
+import { getContext } from "@netlify/server";
 import { Hono } from "hono";
-import { db } from "../../server/db.ts";
+import { db, pool } from "../../server/db.ts";
 import { api } from "../../server/routes.ts";
+import { genericShell, shareShell } from "./share.ts";
 import { spaShell } from "./spa-shell.ts";
 
 const app = new Hono();
@@ -15,10 +17,29 @@ app.get("/api/health", async (c) => {
 app.route("/api", api);
 app.all("/api/*", (c) => c.json({ error: "not_found", message: "Endpoint not found" }, 404));
 
-// Static files win over the server on Netlify, so a request only reaches here when no file
-// matched. For non-/api GETs answer with the SPA shell (embedded at build time, see
-// scripts/embed-shell.mjs; a self-fetch is not possible because the public host is not
-// visible to the server).
-app.get("*", (c) => c.html(spaShell));
+function publicUrl(requestUrl: string): URL {
+  try {
+    return getContext().url ?? new URL(requestUrl);
+  } catch {
+    return new URL(requestUrl);
+  }
+}
+
+app.get("/l/:slug", async (c) => {
+  const url = publicUrl(c.req.url);
+  c.header("Cache-Control", "public, max-age=60");
+  try {
+    const { rows: [list] } = await pool.query<{ title: string; owner_name: string }>(
+      "SELECT title, owner_name FROM lists WHERE slug = $1", [c.req.param("slug")],
+    );
+    if (list) return c.html(shareShell(spaShell, url, list.title, list.owner_name));
+  } catch {
+    // Keep the share link usable when preview metadata is unavailable.
+  }
+  return c.html(genericShell(spaShell, url));
+});
+
+// SPA fallback for any other non-/api route that reaches the server.
+app.get("*", (c) => c.html(genericShell(spaShell, publicUrl(c.req.url))));
 
 export default app;

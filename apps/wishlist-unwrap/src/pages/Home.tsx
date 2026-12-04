@@ -162,7 +162,7 @@ export function Home() {
 
       <section id="create" aria-labelledby="create-title" className="mx-auto max-w-lg scroll-mt-6">
         <Card className="p-6 sm:p-8">
-          <h2 id="create-title" className="mb-5 text-2xl">
+          <h2 id="create-title" className="mb-6 text-2xl">
             Start your wishlist
           </h2>
           <CreateForm />

@@ -33,13 +33,15 @@ function ItemRow({ item, index, count, onMove, onEdit, onRemove }: {
 }) {
   return (
     <li>
-      <Card className="flex items-center gap-3 p-3">
-        <ItemImage src={item.imageUrl} index={index} className="size-16 shrink-0 rounded-xl" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">{item.title}</p>
-          <p className="truncate text-sm text-ink-soft">{[item.priceText, item.note].filter(Boolean).join(" · ") || "No price or note"}</p>
+      <Card className="flex flex-col gap-1 p-3 sm:flex-row sm:items-center sm:gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <ItemImage src={item.imageUrl} index={index} className="size-16 shrink-0 rounded-xl" />
+          <div className="min-w-0 flex-1">
+            <p className="line-clamp-2 break-words font-semibold leading-snug">{item.title}</p>
+            <p className="truncate text-sm text-ink-soft">{[item.priceText, item.note].filter(Boolean).join(" · ") || "No price or note"}</p>
+          </div>
         </div>
-        <div className="flex shrink-0 flex-wrap justify-end">
+        <div className="flex shrink-0 items-center justify-end border-t border-line pt-1 sm:border-0 sm:pt-0">
           <Button variant="ghost" size="sm" className="uw-btn--icon" onClick={() => onMove(-1)} disabled={index === 0} aria-label={`Move ${item.title} up`}>
             ↑
           </Button>
@@ -161,11 +163,11 @@ export function ManageView() {
         <span>Claims are hidden from you — that's the point. Add ideas, share the link, and wait for the big day.</span>
       </p>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex flex-col gap-6 lg:order-1">
           <AddItem slug={slug} onAdded={(item) => setItems((all) => (all.some((i) => i.id === item.id) ? all : [...all, item]))} />
           {items.length === 0 ? (
-            <StateView emoji="🛍️" title="Your list is empty">
+            <StateView compact emoji="🛍️" title="Your list is empty">
               Paste a link above to add your first idea. Three or four is a great start.
             </StateView>
           ) : (
@@ -183,7 +185,7 @@ export function ManageView() {
         </div>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-4 lg:order-2">
-          <Card className="flex flex-col items-start gap-3">
+          <Card className="flex min-w-0 flex-col items-start gap-3">
             <h2 className="text-xl">Countdown to unwrap</h2>
             <Countdown to={list.unwrapAt} onDone={() => void reload()} />
             <Button variant="secondary" onClick={() => setConfirmingUnwrap(true)} disabled={items.length === 0}>

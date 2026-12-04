@@ -11,14 +11,8 @@
 [build.environment]
   NODE_VERSION = "24"   # Netlify Server requires Node 24+ at build and runtime.
 
-# SPA deep links. A blanket `/* /index.html 200` would run BEFORE the server and swallow
-# /api/*, so only list the frontend's own prefixes. Anything else that reaches the server
-# falls through to the Hono catch-all in netlify/server/index.ts.
-[[redirects]]
-  from = "/l/*"
-  to = "/index.html"
-  status = 200
-
+# The home page stays static (fast, no server cold start); index.html carries an absolute og:image.
+# Owner pages use the generic static shell. Share links (/l/:slug) and /api/* go to the server.
 [[redirects]]
   from = "/m/*"
   to = "/index.html"

@@ -129,6 +129,30 @@ function authorize(c: Context, list: Pick<ListRow, "owner_key_hash">) {
   if (!matchesSecret(c.req.header(OWNER_HEADER), list.owner_key_hash)) fail("unauthorized", "An owner key is required");
 }
 
+async function readList(c: Context, owner = false): Promise<ListRow> {
+  const slug = c.req.param("slug");
+  const { rows: [list] } = await pool.query<ListRow & { due: boolean }>(
+    "SELECT *, unwrap_at <= now() AS due FROM lists WHERE slug = $1", [slug],
+  );
+  if (!list) fail("not_found", "List not found");
+  if (owner) authorize(c, list);
+  if (list.unwrapped_at || !list.due) return list;
+
+  const { rows: [updated] } = await pool.query<ListRow>(`
+    UPDATE lists SET unwrapped_at = now()
+    WHERE id = $1 AND unwrapped_at IS NULL AND unwrap_at <= now() RETURNING *
+  `, [list.id]);
+  if (updated) {
+    publish(updated.slug, { type: "unwrapped" });
+    return updated;
+  }
+
+  // A concurrent request may have unwrapped the list while this request was reading it.
+  const { rows: [current] } = await pool.query<ListRow>("SELECT * FROM lists WHERE id = $1", [list.id]);
+  if (!current) fail("not_found", "List not found");
+  return current;
+}
+
 async function withList<T>(
   c: Context,
   owner: boolean,
@@ -189,8 +213,9 @@ api.post("/lists", listCreationLimit, async (c) => {
   return c.json({ slug, ownerKey }, 201);
 });
 
-api.get("/lists/:slug", (c) => withList(c, false, async (client, list) => {
-  const { rows } = await client.query<ItemRow & { giver_token_hash: string | null }>(`
+api.get("/lists/:slug", async (c) => {
+  const list = await readList(c);
+  const { rows } = await pool.query<ItemRow & { giver_token_hash: string | null }>(`
     SELECT i.*, c.giver_token_hash FROM items i LEFT JOIN claims c ON c.item_id = i.id
     WHERE i.list_id = $1 ORDER BY i.position, i.created_at, i.id
   `, [list.id]);
@@ -200,9 +225,9 @@ api.get("/lists/:slug", (c) => withList(c, false, async (client, list) => {
     return item.removed_at && !mine ? [] : [giverItem(item, item.giver_token_hash !== null, mine)];
   });
   return c.json({ list: listSummary(list), items });
-}));
+});
 
-api.get("/lists/:slug/manage", (c) => withList(c, true, async (client, list) => c.json(await ownerView(client, list))));
+api.get("/lists/:slug/manage", async (c) => c.json(await ownerView(pool, await readList(c, true))));
 
 api.post("/lists/:slug/items", async (c) => {
   const data = await body(c, itemInput);
@@ -280,7 +305,7 @@ api.delete("/items/:id/claim", (c) => withList(c, false, async (client, list, ev
 api.post("/lists/:slug/unwrap", (c) => withList(c, true, async (client, list) => c.json(await ownerView(client, list)), true));
 
 api.get("/lists/:slug/events", async (c) => {
-  await withList(c, false, async () => {});
+  await readList(c);
   return eventStream(c.req.param("slug"), c.req.raw.signal);
 });
 
@@ -296,12 +321,12 @@ api.post("/preview", rateLimit(60), async (c) => {
 });
 
 const demoItems = [
-  { title: "A blue ceramic mug", giver: "Mira", message: "For slow mornings and very strong coffee." },
-  { title: "An illustrated field guide", giver: "Arjun", message: "For our next walk in the rain." },
-  { title: "A pocket watercolor set", giver: "Sam", message: "Pick a color for me when you open it." },
-  { title: "Lemon shortbread", giver: "Leena", message: "We can split the last one." },
-  { title: "A soft green scarf", giver: "Dev", message: "I found one in your favorite shade." },
-  { title: "A little brass bookmark" },
+  { title: "Hand-thrown cobalt ceramic mug", priceText: "₹899", note: "A big handle, please.", giver: "Mira", message: "For slow mornings and very strong coffee." },
+  { title: "Illustrated field guide to Indian birds", priceText: "₹1,299", note: "A used copy is perfect.", giver: "Arjun", message: "For our next walk in the rain." },
+  { title: "Travel watercolor tin with 12 half pans", priceText: "₹1,549", note: "Earth tones if available.", giver: "Sam", message: "Pick a color for me when you open it." },
+  { title: "Lemon shortbread in a keepsake tin", priceText: "₹649", giver: "Leena", message: "We can split the last one." },
+  { title: "Sage green merino scarf", priceText: "₹1,899", giver: "Dev", message: "I found one in your favorite shade." },
+  { title: "Pressed-leaf brass bookmark", priceText: "₹399" },
 ];
 
 api.post("/demo", listCreationLimit, async (c) => {
@@ -309,9 +334,10 @@ api.post("/demo", listCreationLimit, async (c) => {
     const { id, slug, ownerKey } = await insertList(client, {
       title: "Riya's holiday wishlist", ownerName: "Riya", unwrapAt: new Date().toISOString(), theme: "festive",
     }, true);
-    for (const [position, { title, giver, message }] of demoItems.entries()) {
+    for (const [position, { title, priceText, note, giver, message }] of demoItems.entries()) {
       const { rows: [item] } = await client.query<{ id: string }>(
-        "INSERT INTO items (list_id, title, position) VALUES ($1, $2, $3) RETURNING id", [id, title, position],
+        "INSERT INTO items (list_id, title, price_text, note, position) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+        [id, title, priceText, note ?? null, position],
       );
       if (!item) throw new Error("Demo item insertion returned no row");
       if (giver) {

@@ -48,6 +48,7 @@ export function eventStream(slug: string, signal: AbortSignal): Response {
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-store, no-transform",
+      "X-Accel-Buffering": "no",
     },
   });
 }

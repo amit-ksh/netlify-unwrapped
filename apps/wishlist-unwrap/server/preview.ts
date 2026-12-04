@@ -6,6 +6,7 @@ import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import ipaddr from "ipaddr.js";
 import type { PreviewResponse } from "../shared/api.ts";
+import { decodeHtml } from "./html.ts";
 
 const maxBytes = 1_000_000;
 const globalIPv6 = ipaddr.IPv6.parse("2000::");
@@ -80,21 +81,10 @@ async function loadPage(initialUrl: string, signal: AbortSignal) {
   throw new Error("Preview requires an HTTP or HTTPS URL");
 }
 
-const entities = new Map(Object.entries({ amp: "&", apos: "'", gt: ">", lt: "<", nbsp: " ", quot: "\"" }));
-
-function decode(value: string): string {
-  // shortcut: common named entities and numeric entities only, use an HTML parser if previews need full entity or charset support.
-  return value.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (original: string, entity: string) => {
-    if (!entity.startsWith("#")) return entities.get(entity.toLowerCase()) ?? original;
-    const point = /^#x/i.test(entity) ? Number.parseInt(entity.slice(2), 16) : Number(entity.slice(1));
-    return point > 0 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff) ? String.fromCodePoint(point) : "\ufffd";
-  });
-}
-
 function attributes(tag: string) {
   const result = new Map<string, string>();
   for (const [, name, double, single, bare] of tag.matchAll(/([^\s=/'"<>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s'"=<>`]+))/g)) {
-    if (name) result.set(name.toLowerCase(), decode(double ?? single ?? bare ?? "").trim());
+    if (name) result.set(name.toLowerCase(), decodeHtml(double ?? single ?? bare ?? "").trim());
   }
   return result;
 }
@@ -154,7 +144,7 @@ function previewMetadata(html: string, url: URL): PreviewResponse {
     const content = html.slice(tags.lastIndex, end.index);
     tags.lastIndex = closing.lastIndex;
     if (name === "title") {
-      fallbackTitle ??= decode(content).trim();
+      fallbackTitle ??= decodeHtml(content).trim();
     } else if (name === "script" && !structuredPrice && attributes(attrs).get("type")?.toLowerCase() === "application/ld+json") {
       try {
         structuredPrice = productPrice(JSON.parse(content));
