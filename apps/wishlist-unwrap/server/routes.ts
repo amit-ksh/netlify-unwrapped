@@ -5,7 +5,7 @@ import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { GIVER_HEADER, IMAGE_MAX_BYTES, OWNER_HEADER } from "../shared/api.ts";
-import type { ApiError, ErrorCode, LiveEvent, UploadImageResponse } from "../shared/api.ts";
+import type { ApiError, ClaimResponse, ErrorCode, Gift, GiverListView, LiveEvent, UploadImageResponse } from "../shared/api.ts";
 import { pool, transaction } from "./db.ts";
 import type { QueryClient } from "./db.ts";
 import { eventStream, publish } from "./events.ts";
@@ -19,6 +19,7 @@ export const api = new Hono<{ Bindings: { imageStore?: ImageStore } }>();
 
 const statuses = {
   bad_request: 400, unauthorized: 401, not_found: 404, already_claimed: 409,
+  limit_reached: 409, shared_network: 409,
   locked: 423, rate_limited: 429, preview_failed: 422, internal: 500,
 } as const satisfies Record<ErrorCode, number>;
 
@@ -51,16 +52,19 @@ api.onError((error, c) => {
 
 const hour = 60 * 60 * 1000;
 
+function requestIp(): string {
+  try {
+    return getContext().ip ?? "local";
+  } catch {
+    return "local";
+  }
+}
+
 function rateLimit(limit: number) {
   const clients = new Map<string, { count: number; expiresAt: number }>();
   let pruneAt = 0;
   return async (c: Context, next: () => Promise<void>) => {
-    let ip: string;
-    try {
-      ip = getContext().ip;
-    } catch {
-      ip = "local";
-    }
+    const ip = requestIp();
     const now = Date.now();
     if (now >= pruneAt) {
       for (const [key, bucket] of clients) if (bucket.expiresAt <= now) clients.delete(key);
@@ -94,9 +98,16 @@ const itemInput = z.object({
   imageUrl: z.union([url, z.string().regex(imageUrlPattern)]).nullish(),
   priceText: text(30).nullish(),
   note: text(200).nullish(),
+  quantity: z.int().min(1).max(20).optional(),
+  couponCode: text(40).nullish(),
 });
 const itemPatch = itemInput.partial().extend({ position: z.int().min(0).max(2_147_483_647).optional() });
-const claimInput = z.object({ giverName: text(40).min(1), message: text(280).nullish() });
+const claimInput = z.object({
+  giverName: text(40).min(1),
+  message: text(280).nullish(),
+  voucherCode: z.string().max(80).regex(/^[^\0]*$/u).nullish(),
+  sharedNetwork: z.boolean().optional(),
+});
 const previewInput = z.object({ slug: text(100).min(1), url });
 const secret = () => randomBytes(32).toString("base64url");
 
@@ -172,7 +183,7 @@ async function withList<T>(
   if (id && !z.uuid().safeParse(id).success) fail("not_found", "Item not found");
   const events: LiveEvent[] = [];
   const { slug, response } = await transaction(async (client) => {
-    // One row lock orders claim, release, item removal, and unwrap on every instance.
+    // One row lock orders claim, release, item changes, and unwrap on every instance.
     const { rows: [list] } = id
       ? await client.query<ListRow>("SELECT * FROM lists WHERE id = (SELECT list_id FROM items WHERE id = $1) FOR UPDATE", [id])
       : await client.query<ListRow>("SELECT * FROM lists WHERE slug = $1 FOR UPDATE", [c.req.param("slug")]);
@@ -201,11 +212,23 @@ async function ownerView(client: QueryClient, list: ListRow) {
     `, [list.id]);
     return ownerOpen(list, rows);
   }
-  const { rows } = await client.query<ItemRow & { giver_name: string | null; message: string | null }>(`
-    SELECT i.*, c.giver_name, c.message FROM items i LEFT JOIN claims c ON c.item_id = i.id
+  const { rows } = await client.query<ItemRow & { gifts: Gift[] }>(`
+    SELECT i.*, COALESCE((
+      SELECT jsonb_agg(jsonb_build_object('giverName', giver_name, 'message', message, 'voucherCode', voucher_code)
+                       ORDER BY created_at, id)
+      FROM claims WHERE item_id = i.id
+    ), '[]'::jsonb) AS gifts
+    FROM items i
     WHERE i.list_id = $1 AND i.removed_at IS NULL ORDER BY i.position, i.created_at, i.id
   `, [list.id]);
   return ownerUnwrapped(list, rows);
+}
+
+async function claimCount(client: QueryClient, itemId: string) {
+  const { rows: [row] } = await client.query<{ count: number }>(
+    "SELECT count(*)::int AS count FROM claims WHERE item_id = $1", [itemId],
+  );
+  return row!.count;
 }
 
 api.post("/lists/:slug/images", rateLimit(30), async (c) => {
@@ -263,16 +286,18 @@ api.post("/lists", listCreationLimit, async (c) => {
 
 api.get("/lists/:slug", async (c) => {
   const list = await readList(c);
-  const { rows } = await pool.query<ItemRow & { giver_token_hash: string | null }>(`
-    SELECT i.*, c.giver_token_hash FROM items i LEFT JOIN claims c ON c.item_id = i.id
-    WHERE i.list_id = $1 ORDER BY i.position, i.created_at, i.id
-  `, [list.id]);
   const token = c.req.header(GIVER_HEADER);
-  const items = rows.flatMap((item) => {
-    const mine = matchesSecret(token, item.giver_token_hash);
-    return item.removed_at && !mine ? [] : [giverItem(item, item.giver_token_hash !== null, mine)];
-  });
-  return c.json({ list: listSummary(list), items });
+  const { rows } = await pool.query<ItemRow & { claimed_count: number; mine: boolean }>(`
+    SELECT i.*, c.claimed_count, c.mine
+    FROM items i CROSS JOIN LATERAL (
+      SELECT count(*)::int AS claimed_count, COALESCE(bool_or(giver_token_hash = $2), false) AS mine
+      FROM claims WHERE item_id = i.id
+    ) c
+    WHERE i.list_id = $1 AND (i.removed_at IS NULL OR c.mine)
+    ORDER BY i.position, i.created_at, i.id
+  `, [list.id, token ? hash(token) : null]);
+  const items = rows.map((item) => giverItem(item, item.claimed_count, item.mine));
+  return c.json({ list: listSummary(list), items, myClaimItemId: items.find((item) => item.mine)?.id ?? null } satisfies GiverListView);
 });
 
 api.get("/lists/:slug/manage", async (c) => c.json(await ownerView(pool, await readList(c, true))));
@@ -281,10 +306,11 @@ api.post("/lists/:slug/items", async (c) => {
   const data = await body(c, itemInput);
   return withList(c, true, async (client, list, events) => {
     const { rows: [item] } = await client.query<ItemRow>(`
-      INSERT INTO items (list_id, title, url, image_url, price_text, note, position)
-      SELECT $1, $2, $3, $4, $5, $6, LEAST(COALESCE(MAX(position)::bigint + 1, 0), 2147483647)
+      INSERT INTO items (list_id, title, url, image_url, price_text, note, quantity, coupon_code, position)
+      SELECT $1, $2, $3, $4, $5, $6, $7, $8, LEAST(COALESCE(MAX(position)::bigint + 1, 0), 2147483647)
       FROM items WHERE list_id = $1 AND removed_at IS NULL RETURNING *
-    `, [list.id, data.title, data.url ?? null, data.imageUrl ?? null, data.priceText ?? null, data.note ?? null]);
+    `, [list.id, data.title, data.url ?? null, data.imageUrl ?? null, data.priceText ?? null, data.note ?? null,
+      data.quantity ?? 1, data.couponCode || null]);
     if (!item) throw new Error("Item insertion returned no row");
     const response = itemBase(item);
     events.push({ type: "item_added", item: response });
@@ -297,11 +323,16 @@ api.patch("/items/:id", async (c) => {
   return withList(c, true, async (client, _list, events) => {
     const { rows: [current] } = await client.query<ItemRow>("SELECT * FROM items WHERE id = $1 AND removed_at IS NULL", [c.req.param("id")]);
     if (!current) fail("not_found", "Item not found");
+    if (patch.quantity !== undefined && patch.quantity < await claimCount(client, current.id)) {
+      fail("bad_request", "Some of these are already claimed");
+    }
     const data = { ...itemBase(current), ...patch };
     const { rows: [updated] } = await client.query<ItemRow>(`
-      UPDATE items SET title = $2, url = $3, image_url = $4, price_text = $5, note = $6, position = $7
+      UPDATE items SET title = $2, url = $3, image_url = $4, price_text = $5, note = $6, position = $7,
+        quantity = $8, coupon_code = $9
       WHERE id = $1 RETURNING *
-    `, [current.id, data.title, data.url, data.imageUrl, data.priceText, data.note, data.position]);
+    `, [current.id, data.title, data.url, data.imageUrl, data.priceText, data.note, data.position,
+      data.quantity, data.couponCode || null]);
     if (!updated) throw new Error("Item update returned no row");
     const item = itemBase(updated);
     events.push({ type: "item_updated", item });
@@ -325,28 +356,45 @@ api.post("/items/:id/claim", rateLimit(30), async (c) => {
     if (list.unwrapped_at) return problem(c, "locked", "Claiming is closed");
     const { rows: [item] } = await client.query<ItemRow>("SELECT * FROM items WHERE id = $1 AND removed_at IS NULL", [c.req.param("id")]);
     if (!item) fail("not_found", "Item not found");
+    const count = await claimCount(client, item.id);
+    if (count >= item.quantity) fail("already_claimed", "Someone already claimed this gift");
+
     const giverToken = token ?? secret();
-    const { rows } = await client.query(`
-      INSERT INTO claims (item_id, list_id, giver_name, giver_token_hash, message) VALUES ($1, $2, $3, $4, $5)
-      ON CONFLICT (item_id) DO NOTHING RETURNING id
-    `, [item.id, list.id, data.giverName, hash(giverToken), data.message ?? null]);
-    if (!rows.length) fail("already_claimed", "Someone already claimed this gift");
-    events.push({ type: "claimed", itemId: item.id });
-    return c.json({ giverToken, item: giverItem(item, true, true) });
+    const giverHash = hash(giverToken);
+    const { rows: [existing] } = await client.query(
+      "SELECT 1 FROM claims WHERE list_id = $1 AND giver_token_hash = $2", [list.id, giverHash],
+    );
+    if (existing) fail("limit_reached", "You already claimed a gift on this list");
+
+    const ipHash = hash(`${list.id}:${requestIp()}`);
+    if (data.sharedNetwork !== true) {
+      const { rows: [shared] } = await client.query(
+        "SELECT 1 FROM claims WHERE list_id = $1 AND ip_hash = $2 LIMIT 1", [list.id, ipHash],
+      );
+      if (shared) fail("shared_network", "Someone on this network already claimed a gift on this list");
+    }
+
+    await client.query(`
+      INSERT INTO claims (item_id, list_id, giver_name, giver_token_hash, message, voucher_code, ip_hash, created_at)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, clock_timestamp())
+    `, [item.id, list.id, data.giverName, giverHash, data.message ?? null, data.voucherCode ?? null, ipHash]);
+    const claimedCount = count + 1;
+    events.push({ type: "claimed", itemId: item.id, claimedCount });
+    return c.json({ giverToken, item: giverItem(item, claimedCount, true) } satisfies ClaimResponse);
   });
 });
 
 api.delete("/items/:id/claim", (c) => withList(c, false, async (client, list, events) => {
   if (list.unwrapped_at) return problem(c, "locked", "Claiming is closed");
   const itemId = c.req.param("id");
-  const { rows: [claim] } = await client.query<{ id: string; giver_token_hash: string }>(
-    "SELECT id, giver_token_hash FROM claims WHERE item_id = $1", [itemId],
+  const token = c.req.header(GIVER_HEADER);
+  if (!token) fail("unauthorized", "The giver token for this claim is required");
+  const { rows } = await client.query(
+    "DELETE FROM claims WHERE list_id = $1 AND giver_token_hash = $2 AND item_id = $3 RETURNING id",
+    [list.id, hash(token), itemId],
   );
-  if (!claim || !matchesSecret(c.req.header(GIVER_HEADER), claim.giver_token_hash)) {
-    fail("unauthorized", "The giver token for this claim is required");
-  }
-  await client.query("DELETE FROM claims WHERE id = $1", [claim.id]);
-  events.push({ type: "released", itemId });
+  if (!rows.length) fail("unauthorized", "The giver token for this claim is required");
+  events.push({ type: "released", itemId, claimedCount: await claimCount(client, itemId) });
   return c.body(null, 204);
 }));
 
@@ -364,12 +412,37 @@ api.post("/preview", rateLimit(60), async (c) => {
   return c.json(preview);
 });
 
-const demoItems = [
-  { title: "Hand-thrown cobalt ceramic mug", priceText: "₹899", note: "A big handle, please.", giver: "Mira", message: "For slow mornings and very strong coffee." },
-  { title: "Illustrated field guide to Indian birds", priceText: "₹1,299", note: "A used copy is perfect.", giver: "Arjun", message: "For our next walk in the rain." },
-  { title: "Travel watercolor tin with 12 half pans", priceText: "₹1,549", note: "Earth tones if available.", giver: "Sam", message: "Pick a color for me when you open it." },
-  { title: "Lemon shortbread in a keepsake tin", priceText: "₹649", giver: "Leena", message: "We can split the last one." },
-  { title: "Sage green merino scarf", priceText: "₹1,899", giver: "Dev", message: "I found one in your favorite shade." },
+const demoItems: {
+  title: string;
+  priceText: string;
+  note?: string;
+  quantity?: number;
+  couponCode?: string;
+  gifts?: { giverName: string; message: string; voucherCode?: string }[];
+}[] = [
+  {
+    title: "Hand-thrown cobalt ceramic mug", priceText: "₹899", note: "A big handle, please.", quantity: 3,
+    gifts: [
+      { giverName: "Mira", message: "For slow mornings and very strong coffee." },
+      { giverName: "Nina", message: "For your next favorite blend.", voucherCode: "AMZN-GIFT-7Q2K-9XPL" },
+    ],
+  },
+  {
+    title: "Illustrated field guide to Indian birds", priceText: "₹1,299", note: "A used copy is perfect.",
+    gifts: [{ giverName: "Arjun", message: "For our next walk in the rain." }],
+  },
+  {
+    title: "Travel watercolor tin with 12 half pans", priceText: "₹1,549", note: "Earth tones if available.",
+    gifts: [{ giverName: "Sam", message: "Pick a color for me when you open it." }],
+  },
+  {
+    title: "Lemon shortbread in a keepsake tin", priceText: "₹649",
+    gifts: [{ giverName: "Leena", message: "We can split the last one." }],
+  },
+  {
+    title: "Sage green merino scarf", priceText: "₹1,899", couponCode: "WINTER15",
+    gifts: [{ giverName: "Dev", message: "I found one in your favorite shade." }],
+  },
   { title: "Pressed-leaf brass bookmark", priceText: "₹399" },
 ];
 
@@ -378,15 +451,18 @@ api.post("/demo", listCreationLimit, async (c) => {
     const { id, slug, ownerKey } = await insertList(client, {
       title: "Riya's holiday wishlist", ownerName: "Riya", unwrapAt: new Date().toISOString(), theme: "festive",
     }, true);
-    for (const [position, { title, priceText, note, giver, message }] of demoItems.entries()) {
+    for (const [position, { title, priceText, note, quantity, couponCode, gifts }] of demoItems.entries()) {
       const { rows: [item] } = await client.query<{ id: string }>(
-        "INSERT INTO items (list_id, title, price_text, note, position) VALUES ($1, $2, $3, $4, $5) RETURNING id",
-        [id, title, priceText, note ?? null, position],
+        `INSERT INTO items (list_id, title, price_text, note, position, quantity, coupon_code)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+        [id, title, priceText, note ?? null, position, quantity ?? 1, couponCode ?? null],
       );
       if (!item) throw new Error("Demo item insertion returned no row");
-      if (giver) {
-        await client.query("INSERT INTO claims (item_id, list_id, giver_name, giver_token_hash, message) VALUES ($1, $2, $3, $4, $5)",
-          [item.id, id, giver, hash(secret()), message]);
+      for (const { giverName, message, voucherCode } of gifts ?? []) {
+        await client.query(`
+          INSERT INTO claims (item_id, list_id, giver_name, giver_token_hash, message, voucher_code, created_at)
+          VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp())
+        `, [item.id, id, giverName, hash(secret()), message, voucherCode ?? null]);
       }
     }
     return { slug, ownerKey };

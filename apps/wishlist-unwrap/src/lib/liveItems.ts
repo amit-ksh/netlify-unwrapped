@@ -6,13 +6,13 @@ const byPosition = <T extends ItemBase>(items: T[]) => [...items].sort((a, b) =>
 export function applyGiverEvent(items: GiverItem[], event: LiveEvent): GiverItem[] {
   switch (event.type) {
     case "claimed":
-      return items.map((i) => (i.id === event.itemId ? { ...i, claimed: true } : i));
+      return items.map((i) => (i.id === event.itemId ? { ...i, claimedCount: event.claimedCount, claimed: event.claimedCount >= i.quantity } : i));
     case "released":
-      return items.map((i) => (i.id === event.itemId ? { ...i, claimed: false, mine: false } : i));
+      return items.map((i) => (i.id === event.itemId ? { ...i, claimedCount: event.claimedCount, claimed: event.claimedCount >= i.quantity } : i));
     case "item_added":
-      return items.some((i) => i.id === event.item.id) ? items : byPosition([...items, { ...event.item, claimed: false, mine: false, removed: false }]);
+      return items.some((i) => i.id === event.item.id) ? items : byPosition([...items, { ...event.item, claimedCount: 0, claimed: false, mine: false, removed: false }]);
     case "item_updated":
-      return byPosition(items.map((i) => (i.id === event.item.id ? { ...i, ...event.item } : i)));
+      return byPosition(items.map((i) => (i.id === event.item.id ? { ...i, ...event.item, claimed: i.claimedCount >= event.item.quantity } : i)));
     case "item_removed":
       return items.flatMap((i) => (i.id !== event.itemId ? [i] : i.mine ? [{ ...i, removed: true }] : []));
     case "unwrapped":

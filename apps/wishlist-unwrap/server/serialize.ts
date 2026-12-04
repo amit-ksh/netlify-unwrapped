@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import type { GiverItem, ItemBase, ListSummary, OwnerListView } from "../shared/api.ts";
+import type { Gift, GiverItem, ItemBase, ListSummary, OwnerListView } from "../shared/api.ts";
 
 export interface ListRow {
   id: string;
@@ -20,6 +20,8 @@ export interface ItemRow {
   price_text: string | null;
   note: string | null;
   position: number;
+  quantity: number;
+  coupon_code: string | null;
   removed_at: Date | null;
 }
 
@@ -51,11 +53,13 @@ export function itemBase(item: ItemRow): ItemBase {
     priceText: item.price_text,
     note: item.note,
     position: item.position,
+    quantity: item.quantity,
+    couponCode: item.coupon_code,
   };
 }
 
-export function giverItem(item: ItemRow, claimed: boolean, mine: boolean): GiverItem {
-  return { ...itemBase(item), claimed, mine, removed: item.removed_at !== null };
+export function giverItem(item: ItemRow, claimedCount: number, mine: boolean): GiverItem {
+  return { ...itemBase(item), claimedCount, claimed: claimedCount >= item.quantity, mine, removed: item.removed_at !== null };
 }
 
 export function ownerOpen(list: ListRow, items: ItemRow[]): OwnerListView {
@@ -64,13 +68,10 @@ export function ownerOpen(list: ListRow, items: ItemRow[]): OwnerListView {
 
 export function ownerUnwrapped(
   list: ListRow,
-  items: (ItemRow & { giver_name: string | null; message: string | null })[],
+  items: (ItemRow & { gifts: Gift[] })[],
 ): OwnerListView {
   return {
     list: { ...listSummary(list), status: "unwrapped" },
-    items: items.map((item) => ({
-      ...itemBase(item),
-      gift: item.giver_name ? { giverName: item.giver_name, message: item.message } : null,
-    })),
+    items: items.map((item) => ({ ...itemBase(item), gifts: item.gifts })),
   };
 }

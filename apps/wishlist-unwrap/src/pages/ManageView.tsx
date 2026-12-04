@@ -22,7 +22,7 @@ import { PageSkeleton } from "../components/Skeletons";
 import { StateView } from "../components/StateView";
 import { Hero } from "../components/Hero";
 
-const toDraft = (i: ItemBase): ItemDraft => ({ title: i.title, url: i.url ?? "", imageUrl: i.imageUrl ?? "", priceText: i.priceText ?? "", note: i.note ?? "" });
+const toDraft = (i: ItemBase): ItemDraft => ({ title: i.title, url: i.url ?? "", imageUrl: i.imageUrl ?? "", priceText: i.priceText ?? "", note: i.note ?? "", quantity: i.quantity, couponCode: i.couponCode ?? "" });
 
 function ItemRow({ item, index, count, onMove, onEdit, onRemove }: {
   item: ItemBase;
@@ -38,8 +38,11 @@ function ItemRow({ item, index, count, onMove, onEdit, onRemove }: {
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <ItemImage src={item.imageUrl} index={index} className="size-16 shrink-0 rounded-xl" />
           <div className="min-w-0 flex-1">
-            <p className="line-clamp-2 break-words font-semibold leading-snug">{item.title}</p>
-            <p className="truncate text-sm text-ink-soft">{[item.priceText, item.note].filter(Boolean).join(" · ") || "—"}</p>
+            <p className="line-clamp-2 break-words font-semibold leading-snug">
+              {item.title}
+              {item.quantity > 1 && <span className="ml-1.5 whitespace-nowrap font-bold text-cranberry" aria-label={`Quantity ${item.quantity}`}>×{item.quantity}</span>}
+            </p>
+            <p className="truncate text-sm text-ink-soft">{[item.priceText, item.couponCode && `🏷️ ${item.couponCode}`, item.note].filter(Boolean).join(" · ") || "—"}</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center justify-end border-t border-line pt-1 sm:border-0 sm:pt-0">

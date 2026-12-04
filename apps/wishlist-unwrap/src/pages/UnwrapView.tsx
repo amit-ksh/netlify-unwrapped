@@ -12,29 +12,39 @@ import { ItemImage } from "../components/ItemImage";
 import { LoadFailed } from "../components/LoadFailed";
 import { OwnerOnly } from "../components/OwnerOnly";
 import { PageSkeleton } from "../components/Skeletons";
+import { Ticket } from "../components/Ticket";
 import { Hero } from "../components/Hero";
 
 const STAGGER_MS = 420;
 
 function Revealed({ item, index }: { item: OwnerItemUnwrapped; index: number }) {
-  if (!item.gift) return <span className="text-6xl opacity-60" aria-hidden="true">📦</span>;
+  if (!item.gifts.length) return <span className="text-6xl opacity-60" aria-hidden="true">📦</span>;
   return <ItemImage src={item.imageUrl} index={index} className="size-full text-6xl" />;
 }
 
 function Caption({ item }: { item: OwnerItemUnwrapped }) {
-  const { gift } = item;
+  const { gifts } = item;
   return (
     <div className="uw-fade-up flex flex-col items-center gap-2 text-center" aria-live="polite">
       <h3 className="break-words text-base leading-snug sm:text-lg">{item.title}</h3>
-      {gift ? (
+      {gifts.length ? (
         <>
-          <Badge tone="mine">from {gift.giverName}</Badge>
-          {gift.message && (
-            <blockquote className="uw-note m-0 mt-3">
-              <span className="font-hand text-xl leading-tight sm:text-2xl">{gift.message}</span>
-              <cite className="mt-1 block font-hand text-lg not-italic text-cranberry">— {gift.giverName}</cite>
-            </blockquote>
-          )}
+          <Badge tone="mine">from {naturalList(gifts.map((g) => g.giverName))}</Badge>
+          {gifts.map((g, n) => (
+            <div key={n} className="flex w-full flex-col items-center gap-2">
+              {g.message && (
+                <blockquote className="uw-note m-0 mt-3">
+                  <span className="font-hand text-xl leading-tight sm:text-2xl">{g.message}</span>
+                  <cite className="mt-1 block font-hand text-lg not-italic text-cranberry">— {g.giverName}</cite>
+                </blockquote>
+              )}
+              {g.voucherCode && (
+                <div className="mt-1 w-full max-w-64">
+                  <Ticket code={g.voucherCode} icon="🎟️" gift />
+                </div>
+              )}
+            </div>
+          ))}
         </>
       ) : (
         <Badge tone="taken">Unclaimed</Badge>
@@ -72,7 +82,7 @@ export function UnwrapView() {
   const { list } = data;
   const open = (item: OwnerItemUnwrapped) => {
     setOpened((prev) => new Set(prev).add(item.id));
-    if (item.gift) setTimeout(() => void burstFrom(tiles.current.get(item.id) ?? null), 380);
+    if (item.gifts.length) setTimeout(() => void burstFrom(tiles.current.get(item.id) ?? null), 380);
   };
 
   const unwrapAll = () => {
@@ -87,7 +97,7 @@ export function UnwrapView() {
   };
 
   const thankEveryone = async () => {
-    const names = [...new Set(items.flatMap((i) => (i.gift ? [i.gift.giverName] : [])))];
+    const names = [...new Set(items.flatMap((i) => i.gifts.map((g) => g.giverName)))];
     if (!names.length) return toast("No claims yet");
     const note = `Thank you ${naturalList(names)} for my gifts, I love them! 💝 — ${list.ownerName}`;
     toast((await copyText(note)) ? "Thank-you copied" : "Couldn't copy", "success");

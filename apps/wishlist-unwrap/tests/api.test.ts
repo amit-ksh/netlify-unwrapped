@@ -1,13 +1,18 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash, randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { NetlifyDB } from "@netlify/database-dev";
 import type { Hono } from "hono";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { GIVER_HEADER, IMAGE_MAX_BYTES, OWNER_HEADER } from "../shared/api.ts";
-import type { CreateListResponse, ItemBase, UploadImageResponse } from "../shared/api.ts";
+import type { AddItemRequest, ClaimResponse, CreateListResponse, ItemBase, OwnerListView, UploadImageResponse } from "../shared/api.ts";
 import type { ImageStore } from "../server/images.ts";
 
 const database = new NetlifyDB();
-const visitor = vi.hoisted(() => ({ ip: "192.0.2.1" }));
-vi.mock("@netlify/server", () => ({ getContext: () => visitor }));
+const clientIp = new AsyncLocalStorage<string>();
+let visitorIp = "192.0.2.100";
+let visitorNumber = 100;
+vi.mock("@netlify/server", () => ({ getContext: () => ({ ip: clientIp.getStore() ?? visitorIp }) }));
 vi.mock("../netlify/server/spa-shell.ts", () => ({
   spaShell: `<!doctype html><html><head>
     <title>Wishlist Unwrap</title>
@@ -17,6 +22,9 @@ vi.mock("../netlify/server/spa-shell.ts", () => ({
   </head><body><div id="root"></div></body></html>`,
 }));
 let app: Hono;
+beforeEach(() => {
+  visitorIp = `192.0.2.${++visitorNumber}`;
+});
 
 beforeAll(async () => {
   vi.stubEnv("NETLIFY_DB_URL", await database.start());
@@ -32,10 +40,10 @@ afterAll(async () => {
   vi.unstubAllEnvs();
 });
 
-function request(path: string, method = "GET", payload?: unknown, headers?: HeadersInit) {
+function request(path: string, method = "GET", payload?: unknown, headers?: HeadersInit, ip = visitorIp) {
   const requestHeaders = new Headers(headers);
   if (payload !== undefined) requestHeaders.set("Content-Type", "application/json");
-  return app.request(`/api${path}`, { method, headers: requestHeaders, body: JSON.stringify(payload) });
+  return clientIp.run(ip, () => app.request(`/api${path}`, { method, headers: requestHeaders, body: JSON.stringify(payload) }));
 }
 
 async function createList(title = "Holiday wishlist", ownerName = "Riya") {
@@ -49,11 +57,43 @@ async function createList(title = "Holiday wishlist", ownerName = "Riya") {
   return { path: `/lists/${slug}`, slug, owner: { [OWNER_HEADER]: ownerKey } };
 }
 
-async function addItem(path: string, owner: HeadersInit, title = "A book") {
-  const response = await request(`${path}/items`, "POST", { title }, owner);
+async function addItem(path: string, owner: HeadersInit, item: AddItemRequest = { title: "A book" }) {
+  const response = await request(`${path}/items`, "POST", item, owner);
   expect(response.status).toBe(201);
   return await response.json() as ItemBase;
 }
+
+test("upgrades existing lists and keeps the oldest claim per list and giver", async () => {
+  const migrations = new URL("../netlify/database/migrations/", import.meta.url);
+  const initial = await readFile(new URL("0001_init.sql", migrations), "utf8");
+  const upgrade = await readFile(new URL("0002_quantity_coupons.sql", migrations), "utf8");
+  const { transaction } = await import("../server/db.ts");
+  await transaction(async (client) => {
+    await client.query("CREATE SCHEMA migration_test; SET LOCAL search_path TO migration_test");
+    await client.query(initial);
+    await client.query(`
+      INSERT INTO lists (slug, title, owner_name, owner_key_hash, unwrap_at)
+      VALUES ('first', 'First list', 'Riya', 'owner', now()), ('other', 'Other list', 'Riya', 'owner', now());
+      INSERT INTO items (list_id, title)
+      SELECT id, 'Oldest' FROM lists WHERE slug = 'first' UNION ALL
+      SELECT id, 'Newest' FROM lists WHERE slug = 'first' UNION ALL
+      SELECT id, 'Other' FROM lists WHERE slug = 'other';
+      INSERT INTO claims (item_id, list_id, giver_name, giver_token_hash, created_at)
+      SELECT id, list_id, title, 'same-giver', now() - CASE WHEN title = 'Oldest' THEN interval '1 day' ELSE interval '0' END
+      FROM items;
+    `);
+    await client.query(upgrade);
+    const { rows } = await client.query(`
+      SELECT i.title, i.quantity, i.coupon_code, c.giver_name, c.voucher_code, c.ip_hash
+      FROM items i LEFT JOIN claims c ON c.item_id = i.id ORDER BY i.title
+    `);
+    expect(rows).toEqual([
+      { title: "Newest", quantity: 1, coupon_code: null, giver_name: null, voucher_code: null, ip_hash: null },
+      { title: "Oldest", quantity: 1, coupon_code: null, giver_name: "Oldest", voucher_code: null, ip_hash: null },
+      { title: "Other", quantity: 1, coupon_code: null, giver_name: "Other", voucher_code: null, ip_hash: null },
+    ]);
+  });
+});
 
 test("serves escaped share metadata without unwrapping the list", async () => {
   const { slug } = await createList('<script>"x"', "Riya & O'Neil");
@@ -141,57 +181,165 @@ test("publishes one automatic unwrap across concurrent polls and subscriptions",
   }
 });
 
-test("keeps claims secret and accepts one of 20 simultaneous claims", async () => {
+test("accepts exactly three of 20 simultaneous claims for a quantity-three item", async () => {
   const { path, owner } = await createList();
-  const item = await addItem(path, owner);
+  const item = await addItem(path, owner, { title: "A book", quantity: 3 });
   const claimPath = `/items/${item.id}/claim`;
-  const claim = { giverName: "Mira", message: "Happy holidays!" };
+  const responses = await Promise.all(Array.from({ length: 20 }, (_, index) => request(
+    claimPath, "POST", { giverName: `Giver ${index}` },
+    { [GIVER_HEADER]: randomBytes(32).toString("base64url") }, `198.51.100.${index + 1}`,
+  )));
+  expect(responses.map(({ status }) => status).sort()).toEqual([...Array(3).fill(200), ...Array(17).fill(409)]);
+  const counts = [];
+  for (const response of responses) {
+    const data = await response.json();
+    if (response.ok) counts.push(data.item.claimedCount);
+    else expect(data).toMatchObject({ error: "already_claimed" });
+  }
+  expect(counts.sort()).toEqual([1, 2, 3]);
+  expect(await (await request(path)).json()).toMatchObject({ items: [{ claimedCount: 3, claimed: true }] });
+});
+
+test("shows quantities and coupons, then reveals gifts in claim order only to the owner", async () => {
+  const { path, owner } = await createList();
+  const item = await addItem(path, owner, { title: "A book", quantity: 3, couponCode: "  WINTER15  " });
+  const unclaimed = await addItem(path, owner);
+  expect(item).toMatchObject({ quantity: 3, couponCode: "WINTER15" });
+  expect(unclaimed).toMatchObject({ quantity: 1, couponCode: null });
+  const claimPath = `/items/${item.id}/claim`;
+  const firstGift = { giverName: "Mira", message: "Happy holidays!", voucherCode: "AMZN-GIFT-7Q2K-9XPL" };
 
   expect((await request(`${path}/manage`)).status).toBe(401);
-  const responses = await Promise.all(Array.from({ length: 20 }, () => request(claimPath, "POST", claim)));
-  expect(responses.map(({ status }) => status).sort()).toEqual([200, ...Array(19).fill(409)]);
-  const { giverToken } = await responses.find(({ status }) => status === 200)!.json();
+  const first = await request(claimPath, "POST", firstGift, undefined, "198.51.100.1");
+  expect(first.status).toBe(200);
+  const { giverToken, item: firstItem } = await first.json() as ClaimResponse;
+  expect(firstItem).toEqual({ ...item, claimedCount: 1, claimed: false, mine: true, removed: false });
   const giver = { [GIVER_HEADER]: giverToken };
+  const second = await request(claimPath, "POST", { giverName: "Arjun" }, undefined, "198.51.100.2");
+  expect(second.status).toBe(200);
+  expect(await second.json()).toMatchObject({ item: { claimedCount: 2, claimed: false, mine: true } });
+  const third = await request(claimPath, "POST", { giverName: "Leena" }, undefined, "198.51.100.3");
+  expect(third.status).toBe(200);
+  expect(await third.json()).toMatchObject({ item: { claimedCount: 3, claimed: true, mine: true } });
+  const full = await request(claimPath, "POST", { giverName: "Sam" }, undefined, "198.51.100.4");
+  expect(full.status).toBe(409);
+  expect(await full.json()).toMatchObject({ error: "already_claimed" });
 
   const manage = await (await request(`${path}/manage`, "GET", undefined, owner)).json();
-  expect(manage.list.status).toBe("open");
-  expect(manage.items).toEqual([item]);
   const publicView = await (await request(path)).json();
-  expect(publicView.items).toEqual([{ ...item, claimed: true, mine: false, removed: false }]);
+  expect(publicView.list.status).toBe("open");
+  expect(manage).toEqual({ list: publicView.list, items: [item, unclaimed] });
+  const privateFields = /"(claimedCount|claimed|mine|myClaimItemId|gifts?|giverName|message|voucherCode|ipHash)"\s*:/;
+  expect(JSON.stringify(manage)).not.toMatch(privateFields);
+  expect(publicView.myClaimItemId).toBeNull();
+  expect(publicView.items[0]).toEqual({ ...item, claimedCount: 3, claimed: true, mine: false, removed: false });
   const giverView = await (await request(path, "GET", undefined, giver)).json();
-  expect(giverView.items).toEqual([{ ...item, claimed: true, mine: true, removed: false }]);
+  expect(giverView.myClaimItemId).toBe(item.id);
+  expect(giverView.items[0]).toEqual({ ...item, claimedCount: 3, claimed: true, mine: true, removed: false });
 
   const unwrapped = await (await request(`${path}/unwrap`, "POST", undefined, owner)).json();
   expect(unwrapped.list.status).toBe("unwrapped");
-  expect(unwrapped.items).toEqual([{ ...item, gift: claim }]);
-  expect((await request(claimPath, "POST", claim)).status).toBe(423);
+  expect(unwrapped.items).toEqual([
+    { ...item, gifts: [firstGift, { giverName: "Arjun", message: null, voucherCode: null }, { giverName: "Leena", message: null, voucherCode: null }] },
+    { ...unclaimed, gifts: [] },
+  ]);
+  const publicReveal = await (await request(path, "GET", undefined, giver)).text();
+  for (const view of [JSON.stringify(publicView), JSON.stringify(giverView), publicReveal]) {
+    expect(view).not.toMatch(/"(gifts?|giverName|message|voucherCode|giverToken|ipHash)"\s*:/);
+    for (const value of [...Object.values(firstGift), "Arjun", "Leena"]) expect(view).not.toContain(value);
+  }
+  expect((await request(claimPath, "POST", firstGift)).status).toBe(423);
   expect((await request(claimPath, "DELETE", undefined, giver)).status).toBe(423);
 });
 
-test("patches items, preserves one giver identity, and hides removed items from other givers", async () => {
+test("limits a giver to one claim per list and lets them release a removed item", async () => {
   const { path, owner } = await createList();
   const item = await addItem(path, owner);
-  const other = await addItem(path, owner, "Sketchbook");
+  const other = await addItem(path, owner, { title: "Sketchbook" });
   const itemPath = `/items/${item.id}`;
-  const { owner: stranger } = await createList();
-  expect((await request(itemPath, "PATCH", { title: "A novel" }, stranger)).status).toBe(401);
+  const otherList = await createList();
+  expect((await request(itemPath, "PATCH", { title: "A novel" }, otherList.owner)).status).toBe(401);
   const updated = await (await request(itemPath, "PATCH", { title: "A novel", note: null, position: 2 }, owner)).json();
   expect(updated).toEqual({ ...item, title: "A novel", position: 2 });
 
   const claim = { giverName: "Ari" };
   const { giverToken } = await (await request(`${itemPath}/claim`, "POST", claim)).json();
   const giver = { [GIVER_HEADER]: giverToken };
-  const anotherClaim = await (await request(`/items/${other.id}/claim`, "POST", claim, giver)).json();
-  expect(anotherClaim.giverToken).toBe(giverToken);
+  const repeated = await request(`${itemPath}/claim`, "POST", { ...claim, sharedNetwork: true }, giver);
+  expect(repeated.status).toBe(409);
+  expect(await repeated.json()).toMatchObject({ error: "already_claimed" });
+  const anotherClaim = await request(`/items/${other.id}/claim`, "POST", { ...claim, sharedNetwork: true }, giver);
+  expect(anotherClaim.status).toBe(409);
+  expect(await anotherClaim.json()).toMatchObject({ error: "limit_reached" });
+  const otherListItem = await addItem(otherList.path, otherList.owner);
+  expect((await request(`/items/${otherListItem.id}/claim`, "POST", claim, giver)).status).toBe(200);
   expect((await request(`${itemPath}/claim`, "DELETE")).status).toBe(401);
   expect((await request(itemPath, "DELETE", undefined, owner)).status).toBe(204);
   expect((await (await request(path)).json()).items).toHaveLength(1);
-  expect((await (await request(path, "GET", undefined, giver)).json()).items).toEqual([
-    { ...other, claimed: true, mine: true, removed: false },
-    { ...updated, claimed: true, mine: true, removed: true },
+  const giverView = await (await request(path, "GET", undefined, giver)).json();
+  expect(giverView.myClaimItemId).toBe(item.id);
+  expect(giverView.items).toEqual([
+    { ...other, claimedCount: 0, claimed: false, mine: false, removed: false },
+    { ...updated, claimedCount: 1, claimed: true, mine: true, removed: true },
   ]);
   expect((await request(`${itemPath}/claim`, "DELETE", undefined, giver)).status).toBe(204);
+  expect((await (await request(path, "GET", undefined, giver)).json()).myClaimItemId).toBeNull();
   expect((await request(`${itemPath}/claim`, "POST", claim, giver)).status).toBe(404);
+  const claimedAfterRelease = await request(`/items/${other.id}/claim`, "POST", claim, giver);
+  expect(claimedAfterRelease.status).toBe(200);
+  expect(await claimedAfterRelease.json()).toMatchObject({ giverToken, item: { id: other.id, claimedCount: 1, mine: true } });
+});
+
+test("requires confirmation for a different giver on a shared network and releases only their unit", async () => {
+  const { path, slug, owner } = await createList();
+  const item = await addItem(path, owner, { title: "A book", quantity: 2 });
+  const other = await addItem(path, owner);
+  const claimPath = `/items/${item.id}/claim`;
+  const first = await request(claimPath, "POST", { giverName: "Mira" });
+  expect(first.status).toBe(200);
+  const second = { [GIVER_HEADER]: randomBytes(32).toString("base64url") };
+  const conflict = await request(`/items/${other.id}/claim`, "POST", { giverName: "Sam", sharedNetwork: false }, second);
+  expect(conflict.status).toBe(409);
+  expect(await conflict.json()).toMatchObject({ error: "shared_network" });
+  expect((await request(claimPath, "DELETE", undefined, second)).status).toBe(401);
+  expect((await request(claimPath, "POST", { giverName: "Sam", sharedNetwork: true }, second)).status).toBe(200);
+  const { rows: [list] } = await database.query<{ id: string }>("SELECT id FROM lists WHERE slug = $1", [slug]);
+  const expectedHash = createHash("sha256").update(`${list!.id}:${visitorIp}`).digest("hex");
+  const { rows } = await database.query("SELECT ip_hash FROM claims WHERE item_id = $1", [item.id]);
+  expect(rows).toEqual([{ ip_hash: expectedHash }, { ip_hash: expectedHash }]);
+
+  expect((await request(claimPath, "DELETE", undefined, second)).status).toBe(204);
+  const remaining = await (await request(path, "GET", undefined, second)).json();
+  expect(remaining.myClaimItemId).toBeNull();
+  expect(remaining.items[0]).toMatchObject({ claimedCount: 1, claimed: false, mine: false });
+  const firstGiver = { [GIVER_HEADER]: (await first.json()).giverToken };
+  expect(await (await request(path, "GET", undefined, firstGiver)).json()).toMatchObject({ myClaimItemId: item.id });
+  expect((await request(claimPath, "DELETE", undefined, firstGiver)).status).toBe(204);
+  expect((await request(claimPath, "POST", { giverName: "Sam" }, second)).status).toBe(200);
+});
+
+test("validates quantities and codes and prevents reducing quantity below the claimed count", async () => {
+  const { path, owner } = await createList();
+  const item = await addItem(path, owner, { title: "A book", quantity: 3, couponCode: "WINTER15" });
+  const itemPath = `/items/${item.id}`;
+  for (const invalid of [{ quantity: 0 }, { quantity: 21 }, { quantity: 1.5 }, { quantity: "2" }, { couponCode: "A".repeat(41) }]) {
+    expect((await request(`${path}/items`, "POST", { title: "A book", ...invalid }, owner)).status).toBe(400);
+    expect((await request(itemPath, "PATCH", invalid, owner)).status).toBe(400);
+  }
+  const claimPath = `${itemPath}/claim`;
+  for (const invalid of [{ voucherCode: "A".repeat(81) }, { sharedNetwork: "true" }]) {
+    expect((await request(claimPath, "POST", { giverName: "Sam", ...invalid })).status).toBe(400);
+  }
+  expect((await request(claimPath, "POST", { giverName: "Sam" })).status).toBe(200);
+  expect((await request(claimPath, "POST", { giverName: "Mira", sharedNetwork: true })).status).toBe(200);
+  const rejected = await request(itemPath, "PATCH", { quantity: 1 }, owner);
+  expect(rejected.status).toBe(400);
+  expect(await rejected.json()).toEqual({ error: "bad_request", message: "Some of these are already claimed" });
+  expect(await (await request(path)).json()).toMatchObject({ items: [{ quantity: 3, couponCode: "WINTER15", claimedCount: 2, claimed: false }] });
+  const patched = await request(itemPath, "PATCH", { quantity: 2, couponCode: "   " }, owner);
+  expect(patched.status).toBe(200);
+  expect(await patched.json()).toEqual({ ...item, quantity: 2, couponCode: null });
+  expect(await (await request(path)).json()).toMatchObject({ items: [{ claimedCount: 2, claimed: true, couponCode: null }] });
 });
 
 test("closes claiming at the scheduled time and persists the automatic unwrap", async () => {
@@ -204,7 +352,7 @@ test("closes claiming at the scheduled time and persists the automatic unwrap", 
   expect((await request(claimPath, "DELETE", undefined, { [GIVER_HEADER]: giverToken })).status).toBe(423);
   const view = await (await request(`${path}/manage`, "GET", undefined, owner)).json();
   expect(view.list.status).toBe("unwrapped");
-  expect(view.items[0].gift).toEqual({ giverName: "Mira", message: null });
+  expect(view.items[0].gifts).toEqual([{ giverName: "Mira", message: null, voucherCode: null }]);
   const { rows } = await database.query<{ unwrapped_at: Date }>("SELECT unwrapped_at FROM lists WHERE slug = $1", [slug]);
   expect(rows[0]?.unwrapped_at).toBeTruthy();
 });
@@ -218,12 +366,13 @@ test("orders a claim racing with manual unwrap", async () => {
   ]);
   expect([200, 423]).toContain(claim.status);
   expect(unwrap.status).toBe(200);
-  expect((await unwrap.json()).items[0].gift).toEqual(claim.ok ? { giverName: "Ravi", message: null } : null);
+  expect((await unwrap.json()).items[0].gifts).toEqual(claim.ok ? [{ giverName: "Ravi", message: null, voucherCode: null }] : []);
 });
 
-test("sends public SSE messages without giver identity or the gift note", async () => {
+test("sends public SSE claim counts without gift details", async () => {
   const { path, owner } = await createList();
-  const item = await addItem(path, owner);
+  const item = await addItem(path, owner, { title: "A book", quantity: 2 });
+  const claimPath = `/items/${item.id}/claim`;
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   try {
     const stream = await request(`${path}/events`);
@@ -234,9 +383,13 @@ test("sends public SSE messages without giver identity or the gift note", async 
       expect((await reader.read()).value).toBe(": connected\n\n");
       vi.advanceTimersByTime(25_000);
       expect((await reader.read()).value).toBe(": ping\n\n");
-      expect((await request(`/items/${item.id}/claim`, "POST", { giverName: "Mira", message: "Secret gift" })).status).toBe(200);
-      const { value } = await reader.read();
-      expect(value).toBe(`event: claimed\ndata: ${JSON.stringify({ type: "claimed", itemId: item.id })}\n\n`);
+      const first = await request(claimPath, "POST", { giverName: "Mira", message: "Secret gift", voucherCode: "PRIVATE" });
+      expect(first.status).toBe(200);
+      expect((await reader.read()).value).toBe(`event: claimed\ndata: ${JSON.stringify({ type: "claimed", itemId: item.id, claimedCount: 1 })}\n\n`);
+      expect((await request(claimPath, "POST", { giverName: "Sam", sharedNetwork: true })).status).toBe(200);
+      expect((await reader.read()).value).toBe(`event: claimed\ndata: ${JSON.stringify({ type: "claimed", itemId: item.id, claimedCount: 2 })}\n\n`);
+      expect((await request(claimPath, "DELETE", undefined, { [GIVER_HEADER]: (await first.json()).giverToken })).status).toBe(204);
+      expect((await reader.read()).value).toBe(`event: released\ndata: ${JSON.stringify({ type: "released", itemId: item.id, claimedCount: 1 })}\n\n`);
     } finally {
       await reader.cancel();
     }
@@ -250,11 +403,16 @@ test("creates a fresh demo and validates owner-only previews", async () => {
   expect(response.status).toBe(201);
   const { slug, ownerKey } = await response.json();
   const owner = { [OWNER_HEADER]: ownerKey };
-  const view = await (await request(`/lists/${slug}/manage`, "GET", undefined, owner)).json();
+  const view = await (await request(`/lists/${slug}/manage`, "GET", undefined, owner)).json() as Extract<OwnerListView, { list: { status: "unwrapped" } }>;
   expect(view.list).toMatchObject({ ownerName: "Riya", status: "unwrapped" });
   expect(view.items).toHaveLength(6);
-  expect(view.items.filter((item: { gift: unknown }) => item.gift)).toHaveLength(5);
-  expect(view.items.filter((item: ItemBase) => item.note)).toHaveLength(3);
+  expect(view.items.filter((item) => item.gifts.length)).toHaveLength(5);
+  const multiGift = view.items.find((item) => item.quantity === 3);
+  expect(multiGift?.gifts).toHaveLength(2);
+  expect(new Set(multiGift?.gifts.map((gift) => gift.giverName)).size).toBe(2);
+  expect(view.items.flatMap((item) => item.gifts)).toContainEqual(expect.objectContaining({ voucherCode: "AMZN-GIFT-7Q2K-9XPL" }));
+  expect(view.items).toContainEqual(expect.objectContaining({ couponCode: "WINTER15" }));
+  expect(view.items.filter((item) => item.note)).toHaveLength(3);
   for (const item of view.items) expect(item.priceText).toMatch(/^₹\d+(?:,\d{3})?$/);
   expect((await request("/preview", "POST", { slug, url: "https://example.com" })).status).toBe(401);
   expect((await request("/preview", "POST", { slug, url: "http://127.0.0.1" }, owner)).status).toBe(422);
@@ -262,14 +420,14 @@ test("creates a fresh demo and validates owner-only previews", async () => {
 });
 
 test("limits list creation by visitor IP and returns JSON for missing API endpoints", async () => {
-  visitor.ip = "192.0.2.2";
+  visitorIp = "192.0.2.2";
   for (let count = 0; count < 10; count++) await createList();
   const limited = await request("/demo", "POST", undefined, { "X-Forwarded-For": "192.0.2.3" });
   expect(limited.status).toBe(429);
   expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
   expect(await limited.json()).toMatchObject({ error: "rate_limited" });
 
-  visitor.ip = "192.0.2.3";
+  visitorIp = "192.0.2.3";
   await createList();
   const missing = await request("/unknown", "POST");
   expect(missing.status).toBe(404);
@@ -405,19 +563,13 @@ describe("item photos", () => {
   });
 
   test("limits uploads after 30 requests per IP", async () => {
-    const previousIp = visitor.ip;
     const headers = { ...list.owner, "Content-Type": "image/jpeg" };
-    try {
-      visitor.ip = "192.0.2.4";
-      for (let count = 0; count < 30; count++) expect((await upload(jpeg, headers)).status).toBe(201);
-      const limited = await upload(jpeg, headers);
-      expect(limited.status).toBe(429);
-      expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
-      expect(await limited.json()).toMatchObject({ error: "rate_limited" });
-      visitor.ip = "192.0.2.5";
-      expect((await upload(jpeg, headers)).status).toBe(201);
-    } finally {
-      visitor.ip = previousIp;
-    }
+    for (let count = 0; count < 30; count++) expect((await upload(jpeg, headers)).status).toBe(201);
+    const limited = await upload(jpeg, headers);
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(await limited.json()).toMatchObject({ error: "rate_limited" });
+    visitorIp = "192.0.2.5";
+    expect((await upload(jpeg, headers)).status).toBe(201);
   });
 });

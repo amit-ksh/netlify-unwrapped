@@ -272,3 +272,23 @@ textarea.uw-share-link {
 
 .uw-spin { display: inline-block; width: 1.1em; height: 1.1em; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: uw-spin 0.7s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .uw-spin { animation-duration: 2s; } }
+
+/* Quantity stepper */
+.uw-stepper { display: inline-flex; align-items: center; height: 2.75rem; border: 1.5px solid var(--uw-line); border-radius: 999px; background: var(--uw-paper); overflow: hidden; }
+.uw-stepper button { width: 2.75rem; height: 100%; border: 0; background: transparent; font-size: 1.4rem; font-weight: 700; color: var(--uw-ink); cursor: pointer; }
+.uw-stepper button:hover:not(:disabled) { background: var(--uw-frost-2); }
+.uw-stepper button:disabled { opacity: 0.35; cursor: not-allowed; }
+.uw-stepper output { min-width: 2rem; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* Units-left meter */
+.uw-units { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; font-weight: 700; color: var(--uw-ink-soft); }
+.uw-units i { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--uw-gold); box-shadow: inset 0 0 0 1.5px rgb(122 87 16 / 0.5); }
+.uw-units i.on { background: transparent; box-shadow: inset 0 0 0 1.5px var(--uw-ink-soft); opacity: 0.55; }
+
+/* Ticket (coupon and voucher) */
+.uw-ticket { display: flex; align-items: center; gap: 0.5rem; max-width: 100%; padding: 0.3rem 0.4rem 0.3rem 0.7rem; border: 2px dashed var(--uw-cranberry); border-radius: 10px; background: var(--uw-cranberry-wash); color: var(--uw-cranberry-deep); }
+.uw-ticket code { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 800; letter-spacing: 0.04em; }
+.uw-ticket button { flex: none; min-width: 2.25rem; height: 2.25rem; border: 0; border-radius: 8px; background: rgb(255 255 255 / 0.7); cursor: pointer; font-size: 1rem; color: inherit; }
+.uw-ticket button:hover { background: #fff; }
+.uw-ticket--gift { border-color: var(--uw-gold); background: linear-gradient(135deg, #fbf0d6, #f6dc9c); color: var(--uw-gold-deep); }
+.uw-ticket--gift code { font-size: 0.95rem; user-select: all; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }

@@ -15,6 +15,7 @@ import { ItemImage } from "../components/ItemImage";
 import { LoadFailed } from "../components/LoadFailed";
 import { PageSkeleton } from "../components/Skeletons";
 import { StateView } from "../components/StateView";
+import { Ticket } from "../components/Ticket";
 import { Hero } from "../components/Hero";
 import { PeekingSnowman } from "../components/Scene";
 
@@ -46,7 +47,7 @@ interface ClaimSheetProps {
   ownerName: string;
   onClose: () => void;
   onClaimed: (item: GiverItem) => void;
-  onLost: (reason: "taken" | "locked") => void;
+  onLost: (reason: "taken" | "locked" | "limit") => void;
 }
 
 function ClaimSheet({ slug, item, ownerName, onClose, onClaimed, onLost }: ClaimSheetProps) {
@@ -54,20 +55,32 @@ function ClaimSheet({ slug, item, ownerName, onClose, onClaimed, onLost }: Claim
   const [name, setName] = useState(getGiverName());
   const [message, setMessage] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
+  const [voucher, setVoucher] = useState("");
+  const [showVoucher, setShowVoucher] = useState(false);
+  const [shared, setShared] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submit = async (e?: FormEvent, sharedNetwork = false) => {
+    e?.preventDefault();
     if (!item) return;
     if (!name.trim()) return setNameError("Add your name");
     setBusy(true);
     try {
-      const res = await claimItem(slug, item.id, { giverName: name.trim(), message: message.trim() || null });
+      const res = await claimItem(slug, item.id, {
+        giverName: name.trim(),
+        message: message.trim() || null,
+        voucherCode: voucher.trim() || null,
+        ...(sharedNetwork ? { sharedNetwork: true } : {}),
+      });
       setGiverName(name.trim());
       onClaimed(res.item);
       toast(`Claimed 🎁`, "success");
     } catch (err) {
-      if (isApiError(err, "already_claimed")) onLost("taken");
+      if (isApiError(err, "shared_network")) setShared(true);
+      else if (isApiError(err, "limit_reached")) {
+        toast("You already picked one 🎁", "error");
+        onLost("limit");
+      } else if (isApiError(err, "already_claimed")) onLost("taken");
       else if (isApiError(err, "locked")) onLost("locked");
       else toast(errorMessage(err), "error");
     } finally {
@@ -77,7 +90,7 @@ function ClaimSheet({ slug, item, ownerName, onClose, onClaimed, onLost }: Claim
 
   return (
     <Modal open={!!item} onClose={onClose} title={item ? `🎁 ${item.title}` : "Claim"}>
-      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">
         <Input label="Your first name" value={name} onChange={(e) => setName(e.target.value)} error={nameError} maxLength={40} autoComplete="given-name" />
         <Textarea
           label="Secret message"
@@ -88,16 +101,34 @@ function ClaimSheet({ slug, item, ownerName, onClose, onClaimed, onLost }: Claim
           placeholder="Happy birthday!"
           hint={`🤫 ${message.length}/280`}
         />
-        <Button type="submit" size="lg" block loading={busy}>
-          Claim
-        </Button>
+        {showVoucher ? (
+          <Input label="🎟️ Voucher code" value={voucher} onChange={(e) => setVoucher(e.target.value)} maxLength={80} autoComplete="off" hint="Revealed on unwrap day" />
+        ) : (
+          <button type="button" className="min-h-11 w-fit cursor-pointer border-0 bg-transparent p-0 text-left font-semibold text-evergreen underline underline-offset-4" onClick={() => setShowVoucher(true)}>
+            🎟️ Add a voucher code
+          </button>
+        )}
+        {shared && (
+          <div role="alert" className="flex flex-col gap-2 rounded-xl border border-gold bg-[#fbf0d6] p-3 text-[#4d3606]">
+            <p className="m-0 font-semibold">📶 Shared Wi-Fi? Someone here already claimed.</p>
+            <Button type="button" variant="secondary" loading={busy} onClick={() => void submit(undefined, true)}>
+              Claim anyway
+            </Button>
+          </div>
+        )}
+        {!shared && (
+          <Button type="submit" size="lg" block loading={busy}>
+            Claim
+          </Button>
+        )}
       </form>
     </Modal>
   );
 }
 
-function ItemCard({ item, index, closed, ownerName, onClaim, onRelease, releasing }: {
+function ItemCard({ item, index, closed, hasPick, ownerName, onClaim, onRelease, releasing }: {
   item: GiverItem;
+  hasPick: boolean;
   index: number;
   closed: boolean;
   ownerName: string;
@@ -124,14 +155,29 @@ function ItemCard({ item, index, closed, ownerName, onClaim, onRelease, releasin
         <div className="flex-1">
           <h3 className="text-lg leading-snug">{item.url ? <a href={item.url} target="_blank" rel="noreferrer noopener" className="text-ink no-underline hover:underline">{item.title}</a> : item.title}</h3>
           {item.priceText && <p className="mt-0.5 font-semibold text-evergreen">{item.priceText}</p>}
+          {item.quantity > 1 && !item.claimed && (
+            <p className="uw-units mt-2" aria-label={`${item.quantity - item.claimedCount} of ${item.quantity} left`}>
+              <span aria-hidden="true" className="inline-flex gap-1">
+                {Array.from({ length: Math.min(item.quantity, 10) }, (_, n) => (
+                  <i key={n} className={n < item.claimedCount ? "on" : ""} />
+                ))}
+              </span>
+              {item.quantity - item.claimedCount}/{item.quantity} left
+            </p>
+          )}
           {item.note && <p className="mt-2 font-hand text-xl leading-snug text-ink-soft">“{item.note}”</p>}
         </div>
+        {item.couponCode && <Ticket code={item.couponCode} icon="🏷️" />}
         {item.mine ? (
           <Button variant="ghost" size="sm" onClick={onRelease} loading={releasing} aria-label={`Release ${item.title}`}>
             Release
           </Button>
         ) : closed ? null : item.claimed ? (
           null
+        ) : hasPick ? (
+          <Button block disabled title="1 per person" aria-label={`Claim ${item.title} (1 per person)`}>
+            🔒 1 per person
+          </Button>
         ) : (
           <Button onClick={onClaim} block aria-label={`Claim ${item.title}`}>
             Claim
@@ -162,7 +208,7 @@ export function GiverView() {
       const view = latest.current;
       if (!view) return;
       const item = "itemId" in event ? view.items.find((i) => i.id === event.itemId) : undefined;
-      if (event.type === "claimed" && item && !item.claimed && !item.mine) toast(`${item.title} claimed 🎁`);
+      if (event.type === "claimed" && item && !item.claimed && !item.mine && event.claimedCount >= item.quantity) toast(`${item.title} claimed 🎁`);
       else if (event.type === "released" && item?.claimed && !item.mine) toast(`${item.title} is free`);
       else if (event.type === "item_added") toast(`New: ${event.item.title}`);
       if (event.type === "unwrapped") close();
@@ -190,13 +236,23 @@ export function GiverView() {
   }
 
   const closed = list.status === "unwrapped";
-  const replaceItem = (next: GiverItem) => patch((v) => ({ ...v, items: v.items.map((i) => (i.id === next.id ? next : i)) }));
+  const hasPick = !!data.myClaimItemId || items.some((i) => i.mine);
+  const replaceItem = (next: GiverItem) => patch((v) => ({ ...v, myClaimItemId: next.mine ? next.id : v.myClaimItemId, items: v.items.map((i) => (i.id === next.id ? next : i)) }));
 
   const release = async (item: GiverItem) => {
     setReleasingId(item.id);
     try {
       await releaseItem(slug, item.id);
-      patch((v) => ({ ...v, items: v.items.flatMap((i) => (i.id !== item.id ? [i] : i.removed ? [] : [{ ...i, claimed: false, mine: false }])) }));
+      patch((v) => ({
+        ...v,
+        myClaimItemId: null,
+        items: v.items.flatMap((i) => {
+          if (i.id !== item.id) return [i];
+          if (i.removed) return [];
+          const claimedCount = Math.max(0, i.claimedCount - 1);
+          return [{ ...i, claimedCount, claimed: claimedCount >= i.quantity, mine: false }];
+        }),
+      }));
       toast("Released");
     } catch (err) {
       toast(errorMessage(err), "error");
@@ -205,10 +261,10 @@ export function GiverView() {
     }
   };
 
-  const onLost = (reason: "taken" | "locked") => {
+  const onLost = (reason: "taken" | "locked" | "limit") => {
     setClaiming(null);
     if (reason === "locked") close();
-    else toast("Just taken! Pick another 🎁", "error");
+    else if (reason === "taken") toast("Just taken! Pick another 🎁", "error");
     void reload();
   };
 
@@ -248,6 +304,7 @@ export function GiverView() {
                 item={item}
                 index={index}
                 closed={closed}
+                hasPick={hasPick}
                 ownerName={list.ownerName}
                 onClaim={() => setClaiming(item)}
                 onRelease={() => void release(item)}

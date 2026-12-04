@@ -23,7 +23,7 @@ export function AppShell() {
           <div ref={setSlot} className="uw-sky__hero" />
           <Hill />
         </div>
-        <main className="relative z-[1] mx-auto w-full max-w-5xl flex-1 px-4 pb-16 pt-2 sm:px-6">
+        <main className="relative z-[2] mx-auto w-full max-w-5xl flex-1 px-4 pb-16 pt-2 sm:px-6">
           <Outlet />
         </main>
         <footer className="uw-footer relative z-[1]">
