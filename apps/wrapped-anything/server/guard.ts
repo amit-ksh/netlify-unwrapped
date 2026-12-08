@@ -73,6 +73,8 @@ export function hasUnknownNumber(text: string, allowed: Set<number>): boolean {
 
 /** Remove every sentence that contains a number not in the allowed set. */
 export function stripUnknownNumbers(text: string, allowed: Set<number>): string {
-  const sentences = text.match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/g) ?? [text];
+  // Split only at real sentence ends: punctuation, then space, then a capital/digit/quote.
+  // Decimals ("4.1") and initials ("Ursula K. Le Guin") are not sentence ends.
+  const sentences = text.split(/(?<=[.!?])(?<!(?:^|[\s(])[A-Z]\.)\s+(?=["'(]?[A-Z0-9])/);
   return sentences.map((s) => s.trim()).filter((s) => s && !hasUnknownNumber(s, allowed)).join(" ");
 }

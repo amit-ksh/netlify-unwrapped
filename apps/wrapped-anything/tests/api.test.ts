@@ -172,7 +172,9 @@ describe("number guard", () => {
     const allowed = guard.allowedNumbers(stats());
     expect(guard.hasUnknownNumber("31% after 10pm in 2026, 12,340 pages", allowed)).toBe(false);
     expect(guard.hasUnknownNumber("You read 7777 pages", allowed)).true;
-    expect(guard.stripUnknownNumbers("Good start. Then 913 happened. 9 days straight!", allowed)).toBe("Good start. 9 days straight!");
+    expect(guard.stripUnknownNumbers("Good start. Then 913 happened. 9 days straight!", allowed)).toBe("Good start. 9 days straight!");    // Decimals and initials do not split sentences.
+    expect(guard.stripUnknownNumbers("You both love Ursula K. Le Guin and rate books 4.1 on average. Then 913 happened.", { has: (n: number) => n !== 913 } as Set<number>))
+      .toBe("You both love Ursula K. Le Guin and rate books 4.1 on average.");
   });
 
   test("drops cards whose ref does not resolve", async () => {
