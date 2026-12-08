@@ -1,7 +1,7 @@
 // Original wrapping-paper patterns and torn-edge geometry. Pure functions, no DOM:
 // the same geometry feeds CSS clip-paths (PaperBand, panels) and the share-image canvas.
 
-export type PaperId = "trees" | "snow" | "baubles" | "kraft" | "plaid" | "gift" | "candy";
+export type PaperId = "trees" | "snow" | "baubles" | "kraft" | "plaid" | "gift" | "candy" | "code" | "chess";
 
 export interface Paper { id: PaperId; bg: string; tile: number; svg: string }
 
@@ -28,6 +28,33 @@ function star(cx: number, cy: number, R: number): string {
     return `${(cx + Math.cos(a) * r).toFixed(1)},${(cy + Math.sin(a) * r).toFixed(1)}`;
   });
   return `<polygon points="${pts.join(" ")}"/>`;
+}
+
+const CREAM_CHESS = "#f4e6c4";
+
+/** Pixel snowflake: a 7x7 grid of tiny squares, centred on cx,cy. */
+function pixelFlake(cx: number, cy: number, px: number, fill: string): string {
+  const cells = [[3, 0], [3, 1], [2, 2], [3, 2], [4, 2], [1, 1], [5, 1], [0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [6, 3], [2, 4], [3, 4], [4, 4], [1, 5], [5, 5], [3, 5], [3, 6]];
+  const o = 3 * px;
+  return `<g fill="${fill}">${cells.map(([x, y]) => `<rect x="${(cx - o + x! * px).toFixed(1)}" y="${(cy - o + y! * px).toFixed(1)}" width="${px}" height="${px}"/>`).join("")}</g>`;
+}
+
+/** The "</>" mark drawn as three strokes. */
+function codeMark(cx: number, cy: number, s: number, stroke: string): string {
+  return `<g transform="translate(${cx} ${cy}) scale(${s})" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M-8-7L-15 0L-8 7"/><path d="M8-7L15 0L8 7"/><path d="M3-10L-3 10"/></g>`;
+}
+
+/** A chess knight, about 26 units tall, centred on cx,cy. */
+function knight(cx: number, cy: number, s: number, fill: string): string {
+  return `<g transform="translate(${cx} ${cy}) scale(${s})" fill="${fill}"><path d="M-9 14V11Q-8 6 -4 2Q-9 3 -11 7Q-13 3 -9 -1L-5 -9L-6 -13L-1 -10Q6 -12 9 -3Q10 6 9 11V14Z"/><circle cx="-1.6" cy="-6.2" r="1.2" fill="${CREAM_CHESS}"/></g>`;
+}
+
+function pawn(cx: number, cy: number, s: number, fill: string): string {
+  return `<g transform="translate(${cx} ${cy}) scale(${s})" fill="${fill}"><circle cy="-8" r="4.6"/><path d="M-3-4H3L5 3H-5Z"/><path d="M-9 11Q-8 5 -5 3H5Q8 5 9 11Z"/><rect x="-10.5" y="11" width="21" height="3.4" rx="1.4"/></g>`;
+}
+
+function checks(x: number, y: number, c: number, fill: string): string {
+  return `<g fill="${fill}"><rect x="${x}" y="${y}" width="${c}" height="${c}"/><rect x="${x + c}" y="${y + c}" width="${c}" height="${c}"/></g>`;
 }
 
 const wrap = (size: number, body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${body}</svg>`;
@@ -60,6 +87,14 @@ const SVGS: Record<PaperId, { bg: string; size: number; body: string }> = {
   candy: {
     bg: "#fbf3e2", size: 40,
     body: `<rect width="40" height="40" fill="#fbf3e2"/><g stroke="#b3262e" stroke-width="9" fill="none"><path d="M-5 25L25 -5"/><path d="M15 45L45 15"/></g>`,
+  },
+  code: {
+    bg: "#12353b", size: 80,
+    body: `<rect width="80" height="80" fill="#12353b"/>${codeMark(22, 24, 0.95, GOLD)}${pixelFlake(60, 62, 3, "#cfe9e2")}<g fill="${GOLD}">${star(60, 22, 5.2)}${star(8, 58, 3)}</g><g stroke="${GOLD}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M14 60L20 65L14 70"/></g><rect x="24" y="68.6" width="8" height="2.4" rx="1" fill="${GOLD}"/><g fill="#7fc3b6"><circle cx="42" cy="44" r="1.5"/><circle cx="4" cy="42" r="1.4"/><circle cx="40" cy="6" r="1.4"/><circle cx="76" cy="42" r="1.4"/><circle cx="42" cy="74" r="1.4"/></g>`,
+  },
+  chess: {
+    bg: "#f4e6c4", size: 80,
+    body: `<rect width="80" height="80" fill="#f4e6c4"/>${knight(22, 24, 0.95, "#7a1f3d")}${pawn(60, 62, 0.9, "#7a1f3d")}${checks(52, 12, 6, "#c79a3b")}${checks(12, 60, 5, "#c79a3b")}<g fill="#7a1f3d"><circle cx="42" cy="44" r="1.5"/><circle cx="6" cy="42" r="1.4"/><circle cx="42" cy="6" r="1.4"/><circle cx="76" cy="40" r="1.4"/><circle cx="40" cy="74" r="1.4"/></g>`,
   },
 };
 

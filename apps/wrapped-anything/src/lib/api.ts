@@ -1,5 +1,5 @@
 import type {
-  ApiError, ColumnMapping, CompareResponse, CreateDeckRequest, CreateDeckResponse, Deck, MapRequest, MapResponse,
+  ApiError, ColumnMapping, CompareResponse, ConnectResponse, CreateDeckRequest, CreateDeckResponse, Deck, MapRequest, MapResponse, Provider,
 } from "../../shared/api";
 import * as mock from "./mock";
 
@@ -55,6 +55,30 @@ export function deleteDeck(slug: string, deleteKey: string): Promise<void> {
 export function compareDecks(a: string, b: string): Promise<CompareResponse> {
   if (USE_MOCK) return mock.compareDecks(a, b);
   return call("/api/compare", json("POST", { a, b }));
+}
+
+/** Fetch a year of public activity for a username (GitHub, Last.fm, Chess.com). */
+export function connect(provider: Provider, username: string, year: number): Promise<ConnectResponse> {
+  if (USE_MOCK) return mock.connect(provider, username, year);
+  return call("/api/connect", json("POST", { provider, username: username.trim(), year }));
+}
+
+const PROVIDER_NAME: Record<Provider, string> = { github: "GitHub", lastfm: "Last.fm", chess: "Chess.com" };
+
+/** Friendly line for a failed connect. `empty` means the user exists but had no activity that year. */
+export function connectErrorMessage(e: unknown, provider: Provider, year: number): { code: string; message: string } {
+  const name = PROVIDER_NAME[provider];
+  const code = e instanceof ApiClientError ? e.code : "error";
+  switch (code) {
+    case "invalid": return { code, message: `That doesn't look like a ${name} username.` };
+    case "not_found": return { code, message: `No such user on ${name}.` };
+    case "empty": return { code, message: `No activity in ${year}. Try last year?` };
+    case "not_configured": return { code, message: `${name} isn't set up yet.` };
+    case "rate_limited": return { code, message: "Too many tries in a row. Give it a minute and try again." };
+    case "upstream": return { code, message: `${name} didn't answer. Try again in a moment.` };
+    case "network": return { code, message: "Could not reach the server. Check your connection and try again." };
+    default: return { code, message: "Something went wrong on our side. Please try again." };
+  }
 }
 
 /** Friendly sentence for any error coming out of the helpers above. */

@@ -24,11 +24,11 @@ export function extraText(e: DeckStats["extras"][number]): string {
 }
 
 export const DOMAIN_WORD: Record<DeckStats["domain"], string> = {
-  books: "Books", movies: "Movies", fitness: "Fitness", music: "Music", meetings: "Meetings", spending: "Spending", other: "Numbers",
+  books: "Books", movies: "Movies", fitness: "Fitness", music: "Music", meetings: "Meetings", spending: "Spending", code: "Code", games: "Chess", other: "Numbers",
 };
 
 const VERB: Record<DeckStats["domain"], string> = {
-  books: "read", movies: "watched", fitness: "logged", music: "played", meetings: "sat through", spending: "made", other: "logged",
+  books: "read", movies: "watched", fitness: "logged", music: "played", meetings: "sat through", spending: "made", code: "shipped", games: "played", other: "logged",
 };
 
 export function titleFor(stats: DeckStats, name?: string | null): string {
@@ -48,6 +48,8 @@ const PERSONAS: Record<DeckStats["domain"], [string, string, string, string]> = 
   music: ["The Loyal Listener", "The Weekend Soundtrack", "The Midnight Playlist", "The Everyday Listener"],
   meetings: ["The Back-to-Back Survivor", "The Calendar Tetris Champion", "The After-Hours Attendee", "The Calendar Regular"],
   spending: ["The Daily Spender", "The Weekend Splurger", "The Late-Night Shopper", "The Steady Spender"],
+  code: ["The Commit Streaker", "The Weekend Hacker", "The Midnight Committer", "The Steady Shipper"],
+  games: ["The Relentless Grinder", "The Weekend Blitzer", "The Midnight Gambiteer", "The Steady Strategist"],
   other: ["The Creature of Habit", "The Weekend Regular", "The Night Owl", "The Steady Logger"],
 };
 

@@ -21,10 +21,12 @@ export const THEMES: Record<Domain, Theme> = {
   music: { paper: "plaid", accent: "#2b6149", pop: GOLD, name: "Music", tagline: "songs on repeat" },
   meetings: { paper: "baubles", accent: "#b3262e", pop: "#2b6149", name: "Meetings", tagline: "calendar survived" },
   spending: { paper: "kraft", accent: "#7a4a22", pop: GOLD, name: "Spending", tagline: "where it went" },
+  code: { paper: "code", accent: "#0f5560", pop: GOLD, name: "Code", tagline: "commits shipped" },
+  games: { paper: "chess", accent: "#7a1f3d", pop: GOLD, name: "Chess", tagline: "games played" },
   other: { paper: "candy", accent: "#b3262e", pop: GOLD, name: "Anything", tagline: "your year, counted" },
 };
 
-export const DOMAIN_ORDER: Domain[] = ["books", "movies", "fitness", "music", "meetings", "spending", "other"];
+export const DOMAIN_ORDER: Domain[] = ["books", "movies", "fitness", "music", "meetings", "spending", "code", "games", "other"];
 
 /** CSS custom properties for a domain, set on the card wrapper. */
 export function themeVars(d: Domain): Record<string, string> {

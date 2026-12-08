@@ -10,7 +10,8 @@ import { fmtInt, fmtMeasure } from "../lib/format";
 import { useTitle } from "../lib/hooks";
 import { applyMapping, guessMapping } from "../lib/parse/mapped";
 import type { Detected } from "../lib/parse/detect";
-import { computeStats, defaultYear, yearsOf } from "../lib/stats";
+import { computeStats, defaultYear, totalOf, yearsOf } from "../lib/stats";
+import { PROVIDERS } from "../lib/providers";
 import { useStore } from "../lib/store";
 import { THEMES } from "../lib/themes";
 import type { Parsed } from "../lib/types";
@@ -47,7 +48,7 @@ function ColSelect({ id, label, value, headers, optional, onChange, hint }: {
 }
 
 function ReadInner({ detected }: { detected: Detected }) {
-  useTitle("Check your file");
+  useTitle(detected.kind === "parsed" && detected.parsed.connect ? "Check your account" : "Check your file");
   const nav = useNavigate();
   const { compareWith, setCompareWith, deckCache } = useStore();
   const table = detected.kind === "needs-mapping" ? detected.table : null;
@@ -70,14 +71,24 @@ function ReadInner({ detected }: { detected: Detected }) {
     return table && mapping ? applyMapping(table, mapping) : null;
   }, [detected, table, mapping]);
 
-  const years = useMemo(() => (parsed ? yearsOf(parsed.rows) : []), [parsed]);
+  const years = useMemo(() => (parsed ? yearsOf(parsed.rows, parsed) : []), [parsed]);
   const [year, setYear] = useState<number | null>(null);
   useEffect(() => {
     if (!parsed) return;
     setYear((y) => (y !== null && years.some((x) => x.year === y) ? y : defaultYear(years)));
   }, [parsed, years]);
 
+  const conn = parsed?.connect;
   const [name, setName] = useState("");
+  const nameFor = useRef<string | null>(null);
+  // Prefill the name from the provider profile once, first name only; never overwrite what the user typed.
+  useEffect(() => {
+    const key = conn ? `${conn.provider}:${conn.username}` : null;
+    if (!conn || nameFor.current === key) return;
+    nameFor.current = key;
+    const first = conn.displayName?.trim().split(/\s+/)[0]?.slice(0, 40);
+    if (first) setName((n) => n || first);
+  }, [conn]);
   const [making, setMaking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const theme = THEMES[parsed?.domain ?? "other"];
@@ -115,14 +126,17 @@ function ReadInner({ detected }: { detected: Detected }) {
   if (making && parsed) return <MakingScreen domain={parsed.domain} plural={parsed.unit.plural} />;
 
   const headers = table?.headers ?? [];
+  const foundCount = parsed ? totalOf(parsed, parsed.rows) : 0;
   const canMake = !!parsed && parsed.rows.length > 0 && year !== null;
   const yearCount = years.find((y) => y.year === year)?.count ?? 0;
 
   return (
     <Page narrow>
       <div className="reveal">
-        <Link to="/" className="link inline-flex min-h-11 items-center text-sm">&larr; Choose a different file</Link>
-        <h1 className="mt-2 font-display text-[2.1rem] font-light leading-tight sm:text-5xl">Your file, <span className="foil-flat font-normal">read</span></h1>
+        <Link to="/" className="link inline-flex min-h-11 items-center text-sm">&larr; {conn ? "Choose something else" : "Choose a different file"}</Link>
+        <h1 className="mt-2 font-display text-[2.1rem] font-light leading-tight sm:text-5xl">
+          {conn ? <>Your {PROVIDERS[conn.provider].name}, </> : "Your file, "}<span className="foil-flat font-normal">{conn ? "fetched" : "read"}</span>
+        </h1>
       </div>
 
       {compareWith && (
@@ -146,17 +160,26 @@ function ReadInner({ detected }: { detected: Detected }) {
                 {detected.kind !== "parsed" && mapping?.note && (
                   <p className="mt-1 text-sm muted">{mapping.note}</p>
                 )}
-                <p className="truncate text-sm muted">{detected.fileName}</p>
+                {conn ? (
+                  <p className="mt-1.5">
+                    <span className="provider-badge">{PROVIDERS[conn.provider].icon}<span className="truncate">@{conn.username}</span></span>
+                  </p>
+                ) : (
+                  <p className="truncate text-sm muted">{detected.fileName}</p>
+                )}
               </div>
               <div className="basis-full sm:basis-auto sm:text-right">
-                <p className="big-num text-5xl">{fmtInt(parsed.rows.length)}</p>
-                <p className="text-sm muted">{parsed.rows.length === 1 ? parsed.unit.singular : parsed.unit.plural} found</p>
+                <p className="big-num text-5xl">{fmtInt(foundCount)}</p>
+                <p className="text-sm muted">{foundCount === 1 ? parsed.unit.singular : parsed.unit.plural} found</p>
               </div>
             </div>
           ) : (
             <p>I could not make sense of this file.</p>
           )}
-          {parsed && parsed.skipped > 0 && phase !== "loading" && (
+          {conn && (conn.partial || conn.note) && (
+            <p className="notice notice-note mt-4" role="note">{conn.note ?? "Some activity was left out because the provider limits what we can fetch."}</p>
+          )}
+          {parsed && !conn && parsed.skipped > 0 && phase !== "loading" && (
             <p className="mt-3 text-sm muted">{fmtInt(parsed.skipped)} {parsed.skipped === 1 ? "row was" : "rows were"} left out ({detected.kind === "parsed" && parsed.source === "goodreads" ? "not on your read shelf or missing a date" : detected.kind === "parsed" && parsed.source === "spotify" ? "plays under 30 seconds" : "no usable date or amount"}).</p>
           )}
           {phase === "guess" && (

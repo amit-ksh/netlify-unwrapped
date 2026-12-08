@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useNavigate } from "react-router";
 import { Icon, Page } from "../components/Shell";
+import { Connect } from "../components/Connect";
 import { TornSheet } from "../components/Paper";
 import { useTitle } from "../lib/hooks";
 import { paper, paperUrl } from "../lib/paper";
@@ -112,7 +113,9 @@ export function Home() {
           {error && <p className="notice notice-error mt-3">{error}</p>}
         </div>
 
-        <ul className="tags reveal mt-6" style={d(340)} aria-label="Try a sample">
+        <Connect />
+
+        <ul className="tags reveal mt-11" style={d(340)} aria-label="Try a sample">
           {SAMPLES.map((s) => {
             const p = paper(THEMES[s.domain].paper);
             return (

@@ -3,7 +3,7 @@ import { NetlifyDB } from "@netlify/database-dev";
 import type { Hono } from "hono";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { CompareRequest, DeckStats } from "../shared/api.ts";
-import type { CompareResponse, CreateDeckResponse, Deck, MapResponse, Story } from "../shared/api.ts";
+import type { CompareResponse, ConnectResponse, CreateDeckResponse, Deck, MapResponse, Story } from "../shared/api.ts";
 
 const database = new NetlifyDB();
 const clientIp = new AsyncLocalStorage<string>();
@@ -47,6 +47,7 @@ beforeEach(async () => {
   await pool.query("DELETE FROM ai_calls");
   await pool.query("DELETE FROM ai_cache");
   await pool.query("DELETE FROM comparisons");
+  await pool.query("DELETE FROM connect_cache");
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -188,7 +189,7 @@ describe("number guard", () => {
   });
 
   test("template stories pass their own number guard and the contract", () => {
-    for (const domain of ["books", "movies", "fitness", "music", "meetings", "spending", "other"] as const) {
+    for (const domain of ["books", "movies", "fitness", "music", "meetings", "spending", "code", "games", "other"] as const) {
       const s = stats({ domain, hours: Array.from({ length: 24 }, (_, i) => (i === 21 ? 9 : 1)) });
       const story = template.templateStory(s, "Asha");
       const allowed = guard.allowedNumbers(s);
@@ -200,6 +201,138 @@ describe("number guard", () => {
         expect(guard.hasUnknownNumber(`${c.headline} ${c.body}`, allowed), `${domain}: ${c.headline} / ${c.body}`).toBe(false);
       }
     }
+  });
+});
+
+describe("connected-account stats", () => {
+  const github = () => stats({
+    domain: "code", source: "github", unit: { singular: "contribution", plural: "contributions" },
+    measure: { name: "commits", unitLabel: "commits", total: 812, max: 40 }, topName: "repos",
+    top: [{ label: "wrapped", count: 120, measure: 300 }], rating: undefined, hours: undefined,
+    extras: [{ key: "pullRequests", label: "pull requests opened", value: 64, format: "number" }, { key: "topLanguage", label: "your top language", value: "TypeScript", format: "text" }],
+  });
+  const chess = () => stats({
+    domain: "games", source: "chess", unit: { singular: "game", plural: "games" }, measure: undefined, rating: undefined,
+    topName: "openings", top: [{ label: "Sicilian Defense", count: 33 }],
+    hours: Array.from({ length: 24 }, (_, i) => (i === 21 ? 9 : 1)),
+    extras: [{ key: "winRate", label: "win rate", value: 0.55, format: "percent" }, { key: "peakRating", label: "peak rating", value: 1480, format: "number" }],
+  });
+
+  test("contract accepts them and templates read well and pass the number guard", () => {
+    for (const [s, title] of [[github(), "Your 2026 in Code"], [chess(), "Your 2026 in Chess"]] as const) {
+      expect(DeckStats.safeParse(s).success).toBe(true);
+      const story = template.templateStory(s, null);
+      expect(story.title).toBe(title);
+      const allowed = guard.allowedNumbers(s);
+      for (const c of story.cards) expect(guard.hasUnknownNumber(`${c.headline} ${c.body}`, allowed), `${c.headline} / ${c.body}`).toBe(false);
+    }
+    expect(template.templateStory(github(), null).cards.some((c) => c.ref === "measure" && c.headline === "812 commits")).toBe(true);
+    expect(template.templateStory(chess(), null).cards.some((c) => c.ref === "measure")).toBe(false);
+  });
+
+  test("availableRefs and finalizeStory handle decks with and without a measure", async () => {
+    const { availableRefs, finalizeStory } = await import("../server/story.ts");
+    expect(availableRefs(github())).toContain("measure");
+    expect(availableRefs(chess())).not.toContain("measure");
+    const raw = aiStory({ title: "Your 2026 in Chess" });
+    raw.cards[1] = { kind: "number", ref: "measure", headline: "Lots of pages", body: "Big." } as never;
+    const out = finalizeStory(raw as Story, chess(), null);
+    expect(out.cards.find((c) => c.ref === "measure")).toBeUndefined();
+    expect(out.cards.length).toBeGreaterThanOrEqual(5);
+    expect(finalizeStory(aiStory() as Story, github(), null).cards.length).toBeGreaterThanOrEqual(5);
+  });
+
+  test("a chess deck can be created", async () => {
+    stubGateway(() => new Response("x", { status: 500 }));
+    const { deck } = await createDeck(chess());
+    expect(deck.stats.source).toBe("chess");
+    expect(deck.story.title).toBe("Your 2026 in Chess");
+  });
+});
+
+describe("connect", () => {
+  const base = "https://api.chess.com/pub/player/magnus";
+  const stubChess = () => {
+    const mock = vi.fn(async (input: string | URL | Request) => {
+      const u = new URL(String(input));
+      if (u.pathname === "/pub/player/magnus") return Response.json({ username: "Magnus" });
+      if (u.pathname.endsWith("/archives")) return Response.json({ archives: [`${base}/games/2025/03`] });
+      if (u.pathname.endsWith("/games/2025/03")) {
+        return Response.json({ games: [{ end_time: Date.parse("2025-03-02T10:00:00Z") / 1000, time_class: "blitz", white: { username: "Magnus", rating: 2000, result: "win" }, black: { username: "R", result: "resigned" } }] });
+      }
+      return new Response("{}", { status: 404 });
+    });
+    vi.stubGlobal("fetch", mock);
+    return mock;
+  };
+  const connect = (body: unknown, ip?: string) => request("/api/connect", "POST", body, undefined, ip);
+
+  test("returns rows, then serves a repeat from cache without fetching", async () => {
+    const mock = stubChess();
+    const first = await connect({ provider: "chess", username: " Magnus ", year: 2025 });
+    expect(first.status).toBe(200);
+    const body = (await first.json()) as ConnectResponse;
+    expect(body.cached).toBe(false);
+    expect(body.rows).toHaveLength(1);
+    expect(body.domain).toBe("games");
+    const calls = mock.mock.calls.length;
+    const second = await connect({ provider: "chess", username: "MAGNUS", year: 2025 });
+    const again = (await second.json()) as ConnectResponse;
+    expect(again.cached).toBe(true);
+    expect(again.rows).toEqual(body.rows);
+    expect(mock.mock.calls.length).toBe(calls);
+    // expired cache entries are refetched
+    await pool.query("UPDATE connect_cache SET fetched_at = now() - interval '7 hours'");
+    expect(((await (await connect({ provider: "chess", username: "magnus", year: 2025 })).json()) as ConnectResponse).cached).toBe(false);
+    expect(mock.mock.calls.length).toBeGreaterThan(calls);
+  });
+
+  test("unknown user is 404, no games that year is 422 empty, upstream failure is 502", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
+    const missing = await connect({ provider: "chess", username: "nobody1", year: 2025 });
+    expect(missing.status).toBe(404);
+    expect((await missing.json()).error).toBe("not_found");
+    stubChess();
+    const empty = await connect({ provider: "chess", username: "magnus", year: 2023 });
+    expect(empty.status).toBe(422);
+    expect((await empty.json()).error).toBe("empty");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>bad gateway</html>", { status: 502 })));
+    const bad = await connect({ provider: "chess", username: "magnus", year: 2025 });
+    expect(bad.status).toBe(502);
+    expect((await bad.json()).error).toBe("upstream");
+  });
+
+  test("lastfm without a key is 503 not_configured", async () => {
+    vi.stubEnv("LASTFM_API_KEY", "");
+    const res = await connect({ provider: "lastfm", username: "asha", year: 2025 });
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toBe("not_configured");
+  });
+
+  test("invalid input is 400", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    for (const body of [
+      { provider: "github", username: "-bad", year: 2025 },
+      { provider: "github", username: "has space", year: 2025 },
+      { provider: "chess", username: "ab", year: 2025 },
+      { provider: "nope", username: "abc", year: 2025 },
+      { provider: "chess", username: "abc", year: 1999 },
+      { provider: "chess", username: "", year: 2025 },
+    ]) {
+      const res = await connect(body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      expect((await res.json()).error).toBe("invalid");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test("rate limit returns 429 after 15 requests per hour", async () => {
+    const ip = "198.51.100.88";
+    for (let i = 0; i < 15; i++) expect((await connect({ provider: "chess", username: "ab", year: 2025 }, ip)).status).toBe(400);
+    const res = await connect({ provider: "chess", username: "ab", year: 2025 }, ip);
+    expect(res.status).toBe(429);
+    expect((await res.json()).error).toBe("rate_limited");
   });
 });
 

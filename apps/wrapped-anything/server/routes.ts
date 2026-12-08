@@ -4,17 +4,18 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { ColumnMapping, CompareRequest, CreateDeckRequest, MapRequest, Verdict } from "../shared/api.ts";
-import type { ApiError, CompareResponse, CreateDeckResponse, Deck, MapResponse } from "../shared/api.ts";
+import { ColumnMapping, CompareRequest, ConnectRequest, CreateDeckRequest, MapRequest, Verdict } from "../shared/api.ts";
+import type { ApiError, CompareResponse, ConnectResponse, CreateDeckResponse, Deck, MapResponse } from "../shared/api.ts";
 import { canonical, getCached, putCache, sha256 } from "./ai.ts";
+import { ConnectError, fetchProvider, usernameOk } from "./connect/index.ts";
 import { pool } from "./db.ts";
 import { aiMapping, makeStory, makeVerdict, mappingProblem } from "./story.ts";
 
 export const api = new Hono();
 
-const statuses: Record<string, 400 | 403 | 404 | 413 | 422 | 429 | 500> = {
+const statuses: Record<string, 400 | 403 | 404 | 413 | 422 | 429 | 500 | 502 | 503> = {
   invalid: 400, different_domains: 400, forbidden: 403, not_found: 404, too_large: 413,
-  unmapped: 422, rate_limited: 429, internal: 500,
+  unmapped: 422, empty: 422, rate_limited: 429, internal: 500, upstream: 502, not_configured: 503,
 };
 
 class ApiProblem extends Error {
@@ -126,6 +127,35 @@ api.post("/map", rateLimit(20), limitBody, async (c) => {
   if (!mapping) return fail("unmapped", "Could not work out the columns automatically. Pick them by hand.");
   await putCache(hash, "map", mapping).catch((e) => console.error("cache write failed", e));
   return c.json({ mapping, cached: false } satisfies MapResponse);
+});
+
+const CONNECT_TTL_HOURS = 6;
+
+api.post("/connect", rateLimit(15), limitBody, async (c) => {
+  const req = await readJson(c, ConnectRequest);
+  if (!usernameOk(req.provider, req.username)) return fail("invalid", `username: not a valid ${req.provider} username`);
+  const username = req.username.toLowerCase();
+  const hit = await pool.query<{ result: unknown }>(
+    `SELECT result FROM connect_cache
+     WHERE provider = $1 AND username = $2 AND year = $3 AND fetched_at > now() - make_interval(hours => $4::int)`,
+    [req.provider, username, req.year, CONNECT_TTL_HOURS],
+  ).then((r) => r.rows[0]?.result as Omit<ConnectResponse, "cached"> | undefined).catch(() => undefined);
+  if (hit) return c.json({ ...hit, cached: true } satisfies ConnectResponse);
+
+  let result: Omit<ConnectResponse, "cached">;
+  try {
+    result = await fetchProvider(req.provider, username, req.year);
+  } catch (error) {
+    if (error instanceof ConnectError) return fail(error.code, error.message === error.code ? undefined : error.message);
+    console.error("connect failed", req.provider, error);
+    return fail("upstream", "Could not fetch that account. Try again in a moment.");
+  }
+  await pool.query(
+    `INSERT INTO connect_cache (provider, username, year, result) VALUES ($1, $2, $3, $4::jsonb)
+     ON CONFLICT (provider, username, year) DO UPDATE SET result = EXCLUDED.result, fetched_at = now()`,
+    [req.provider, username, req.year, JSON.stringify(result)],
+  ).catch((e) => console.error("connect cache write failed", e));
+  return c.json({ ...result, cached: false } satisfies ConnectResponse);
 });
 
 api.post("/decks", rateLimit(10), limitBody, async (c) => {

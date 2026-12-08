@@ -9,12 +9,15 @@ const nonNeg = num.min(0);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 // ---------- Domains and sources ----------
-export const DOMAINS = ["books", "movies", "fitness", "music", "meetings", "spending", "other"] as const;
+export const DOMAINS = ["books", "movies", "fitness", "music", "meetings", "spending", "code", "games", "other"] as const;
 export const Domain = z.enum(DOMAINS);
 export type Domain = z.infer<typeof Domain>;
 
-/** Built-in parsers, plus "csv" for any CSV read through the AI column mapping. */
-export const SOURCES = ["goodreads", "letterboxd", "strava", "spotify", "ics", "csv"] as const;
+/**
+ * Built-in parsers, "csv" for any CSV read through the AI column mapping, and connected accounts
+ * ("github", "lastfm", "chess") fetched by the server from public APIs by username.
+ */
+export const SOURCES = ["goodreads", "letterboxd", "strava", "spotify", "ics", "csv", "github", "lastfm", "chess"] as const;
 export const Source = z.enum(SOURCES);
 export type Source = z.infer<typeof Source>;
 
@@ -49,6 +52,54 @@ export const ColumnMapping = z.object({
 });
 export type ColumnMapping = z.infer<typeof ColumnMapping>;
 export interface MapResponse { mapping: ColumnMapping; cached: boolean }
+
+// ---------- POST /api/connect : fetch a year of public activity by username ----------
+export const PROVIDERS = ["github", "lastfm", "chess"] as const;
+export const Provider = z.enum(PROVIDERS);
+export type Provider = z.infer<typeof Provider>;
+
+export const ConnectRequest = z.object({
+  provider: Provider,
+  /** Username as typed; server trims it and checks it against the provider's username rules. */
+  username: z.string().trim().min(1).max(60),
+  year: z.number().int().min(2005).max(2100),
+});
+export type ConnectRequest = z.infer<typeof ConnectRequest>;
+
+/**
+ * One row per activity, in the same shape the browser parsers produce, so the existing
+ * stats engine and Read screen work unchanged. Compact keys keep big histories small.
+ * GitHub: one row per contribution-day per repo (m = commits that day, g = repo), or per calendar day without a token.
+ * Last.fm: one row per scrobble (l = track, g = artist, t = true).
+ * Chess.com: one row per game (l = "vs <opponent>", g = opening or time class, t = true).
+ */
+export const ConnectRow = z.object({
+  d: z.string().max(30), // ISO date "2026-03-04" or date-time "2026-03-04T21:15:00Z"
+  l: z.string().max(120),
+  g: z.string().max(120).optional(),
+  m: z.number().finite().min(0).optional(),
+  t: z.boolean().optional(), // true when d carries a real time of day
+});
+export type ConnectRow = z.infer<typeof ConnectRow>;
+
+export interface ConnectResponse {
+  provider: Provider;
+  username: string; // canonical form from the provider
+  displayName?: string; // e.g. GitHub profile name, used to prefill the name field
+  domain: Domain; // github -> "code", lastfm -> "music", chess -> "games"
+  unit: { singular: string; plural: string }; // "contribution", "scrobble", "game"
+  groupName?: string; // "repos", "artists", "openings"
+  measure?: { name: string; unitLabel: string }; // github: { name: "commits", unitLabel: "commits" }
+  rows: ConnectRow[]; // at most 20,000, newest year only
+  /** Ready-made extra facts the browser adds to DeckStats.extras (max 4), e.g. win rate, peak rating, PRs merged. */
+  extras: { key: string; label: string; value: number | string; format: "number" | "percent" | "duration" | "money" | "text" }[];
+  /** True when rows were capped or a fallback path was used (e.g. GitHub without a token). */
+  partial: boolean;
+  note?: string; // one short line shown on the Read screen, e.g. "Public contributions only"
+  cached: boolean;
+}
+// Errors: 400 invalid, 404 not_found (no such user), 422 empty (no activity that year),
+// 429 rate_limited, 502 upstream (provider failed), 503 not_configured (missing API key for that provider).
 
 // ---------- DeckStats : computed in the browser, validated by the server ----------
 const Span = z.object({ days: z.number().int().min(0).max(366), start: isoDate, end: isoDate });

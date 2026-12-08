@@ -5,10 +5,20 @@ import { ParseError } from "./types";
 
 export interface YearCount { year: number; count: number }
 
-/** Years that have rows, newest first. */
-export function yearsOf(rows: Row[]): YearCount[] {
+/** How many items a row stands for. Always 1, except for pre-aggregated rows (GitHub: commits that day in one repo). */
+export function rowWeight(meta: Pick<SourceMeta, "countByMeasure">, r: Row): number {
+  return meta.countByMeasure ? Math.max(1, Math.round(r.measure ?? 1)) : 1;
+}
+
+/** Total items in the rows (the number shown as "found"). */
+export function totalOf(meta: Pick<SourceMeta, "countByMeasure">, rows: Row[]): number {
+  return rows.reduce((n, r) => n + rowWeight(meta, r), 0);
+}
+
+/** Years that have rows, newest first. `weighted` counts each row by its weight (see rowWeight). */
+export function yearsOf(rows: Row[], meta: Pick<SourceMeta, "countByMeasure"> = {}): YearCount[] {
   const m = new Map<number, number>();
-  for (const r of rows) m.set(r.date.getFullYear(), (m.get(r.date.getFullYear()) ?? 0) + 1);
+  for (const r of rows) m.set(r.date.getFullYear(), (m.get(r.date.getFullYear()) ?? 0) + rowWeight(meta, r));
   return [...m.entries()].map(([year, count]) => ({ year, count })).sort((a, b) => b.year - a.year);
 }
 
@@ -32,6 +42,22 @@ function hour12(h: number): string {
 
 type Extra = DeckStats["extras"][number];
 
+const EXTRA_KEY = /^[a-zA-Z][a-zA-Z0-9]{0,30}$/;
+
+/** Facts from a connected account go first (they are the interesting ones); keys stay unique; at most 8 in all. */
+function mergeExtras(facts: Extra[] | undefined, computed: Extra[]): Extra[] {
+  const out: Extra[] = [];
+  const seen = new Set<string>();
+  for (const e of [...(facts ?? []), ...computed]) {
+    if (!EXTRA_KEY.test(e.key) || seen.has(e.key)) continue;
+    if (typeof e.value === "number" && !Number.isFinite(e.value)) continue;
+    seen.add(e.key);
+    out.push({ ...e, label: clip(e.label, 60), value: typeof e.value === "string" ? clip(e.value, 120) : e.value });
+    if (out.length === 8) break;
+  }
+  return out;
+}
+
 /**
  * Rows + year + source meta -> DeckStats (validated against the contract).
  * Throws ParseError when the year has no rows or the result does not satisfy the contract.
@@ -39,6 +65,9 @@ type Extra = DeckStats["extras"][number];
 export function computeStats(meta: SourceMeta, allRows: Row[], year: number): DeckStats {
   const rows = allRows.filter((r) => r.date.getFullYear() === year);
   if (!rows.length) throw new ParseError(`No rows found in ${year}.`);
+  // count = sum of row weights: rows for plain files, total contributions for GitHub (see rowWeight).
+  const wt = (r: Row) => rowWeight(meta, r);
+  const total = totalOf(meta, rows);
 
   const monthly = new Array<number>(12).fill(0);
   const measureMonthly = new Array<number>(12).fill(0);
@@ -53,14 +82,15 @@ export function computeStats(meta: SourceMeta, allRows: Row[], year: number): De
   for (const r of rows) {
     const mo = r.date.getMonth();
     const wd = weekdayMon0(r.date);
-    monthly[mo]!++;
-    weekday[wd]!++;
-    if (wd >= 5) weekend++;
+    const w = wt(r);
+    monthly[mo]! += w;
+    weekday[wd]! += w;
+    if (wd >= 5) weekend += w;
     if (r.hasTime) {
-      timed++;
+      timed += w;
       const h = r.date.getHours();
-      hours[h]!++;
-      if (h >= 22 || h < 5) night++;
+      hours[h]! += w;
+      if (h >= 22 || h < 5) night += w;
     }
     if (r.measure !== undefined) {
       measureTotal += r.measure; measureRows++;
@@ -70,7 +100,7 @@ export function computeStats(meta: SourceMeta, allRows: Row[], year: number): De
     if (r.minutes) minutesTotal += r.minutes;
     const dn = dayNum(r.date);
     const d = days.get(dn) ?? { count: 0, measure: 0, labels: [] };
-    d.count++;
+    d.count += w;
     d.measure += r.measure ?? 0;
     if (d.labels.length < 5 && !d.labels.includes(r.label)) d.labels.push(r.label);
     days.set(dn, d);
@@ -110,11 +140,13 @@ export function computeStats(meta: SourceMeta, allRows: Row[], year: number): De
     const key = byGroup ? r.group : r.label;
     if (!key) continue;
     const t = tally.get(key) ?? { count: 0, measure: 0 };
-    t.count++;
+    t.count += wt(r);
     t.measure += r.measure ?? 0;
     tally.set(key, t);
   }
-  const top = [...tally.entries()]
+  // No group and every row has the same label (GitHub's calendar fallback): a one-line "top" list says nothing.
+  const uniformLabels = !byGroup && tally.size <= 1;
+  const top = (uniformLabels ? [] : [...tally.entries()])
     .sort((a, b) => b[1].count - a[1].count || b[1].measure - a[1].measure || a[0].localeCompare(b[0]))
     .slice(0, 10)
     .map(([label, t]) => ({ label: clip(label, 120), count: t.count, ...(hasMeasure ? { measure: r2(t.measure) } : {}) }));
@@ -127,8 +159,9 @@ export function computeStats(meta: SourceMeta, allRows: Row[], year: number): De
     { kind: "first", label: clip(sorted[0]!.label, 120), date: iso(sorted[0]!) },
     { kind: "last", label: clip(sorted[sorted.length - 1]!.label, 120), date: iso(sorted[sorted.length - 1]!) },
   ];
-  if (hasMeasure) {
-    const big = rows.reduce<Row | null>((m, r) => (r.measure !== undefined && (!m || r.measure > m.measure!) ? r : m), null);
+  if (hasMeasure && !uniformLabels) {
+    // Remainder rows ("Other contributions") have no group; they are not a standout repo.
+    const big = rows.filter((r) => !byGroup || r.group).reduce<Row | null>((m, r) => (r.measure !== undefined && (!m || r.measure > m.measure!) ? r : m), null);
     if (big) {
       const kind = ["books", "fitness", "meetings", "music"].includes(meta.domain) ? "longest" : "biggest";
       highlights.push({ kind, label: clip(big.label, 120), value: r2(big.measure!), date: iso(big) });
@@ -152,21 +185,21 @@ export function computeStats(meta: SourceMeta, allRows: Row[], year: number): De
   const peak = (arr: number[]) => arr.reduce((bi, v, i) => (v > arr[bi]! ? i : bi), 0);
 
   add("busiestMonth", "busiest month", MONTH_NAMES[peak(monthly)]!, "text");
-  add("weekendShare", `${meta.unit.plural} on weekends`, r2(weekend / rows.length), "percent");
-  add("perActiveDay", `${meta.unit.plural} per active day`, r1(rows.length / activeDays), "number");
+  add("weekendShare", `${meta.unit.plural} on weekends`, r2(weekend / total), "percent");
+  add("perActiveDay", `${meta.unit.plural} per active day`, r1(total / activeDays), "number");
   if (meta.domain === "fitness" && minutesTotal > 0) add("movingTime", "moving time", Math.round(minutesTotal), "duration");
-  if (timed >= rows.length * 0.5 && timed > 0) {
+  if (timed >= total * 0.5 && timed > 0) {
     add("nightShare", "between 10pm and 5am", r2(night / timed), "percent");
     add("peakHour", "peak hour", hour12(peak(hours)), "text");
   }
   if (byGroup) add("uniqueGroups", `different ${meta.groupName ?? "groups"}`, tally.size, "number");
-  if (hasMeasure && measureRows > 0) {
+  if (hasMeasure && measureRows > 0 && !meta.countByMeasure) {
     const fmt = meta.measure!.kind === "money" ? "money" : meta.measure!.kind === "duration" ? "duration" : "number";
     add("avgMeasure", `average ${meta.measure!.name} per ${meta.unit.singular}`, r1(measureTotal / measureRows), fmt);
   }
   if (byGroup) {
     const labels = new Map<string, number>();
-    for (const r of rows) labels.set(r.label, (labels.get(r.label) ?? 0) + 1);
+    for (const r of rows) labels.set(r.label, (labels.get(r.label) ?? 0) + wt(r));
     const [name, n] = [...labels.entries()].sort((a, b) => b[1] - a[1])[0]!;
     if (n >= 3) add("mostRepeated", `most repeated ${meta.unit.singular}`, `${name} (${n}x)`, "text");
   }
@@ -176,7 +209,7 @@ export function computeStats(meta: SourceMeta, allRows: Row[], year: number): De
     source: meta.source,
     year,
     unit: meta.unit,
-    count: rows.length,
+    count: total,
     activeDays,
     ...(hasMeasure
       ? {
@@ -186,7 +219,7 @@ export function computeStats(meta: SourceMeta, allRows: Row[], year: number): De
       : {}),
     monthly,
     weekday,
-    ...(timed >= rows.length * 0.5 && timed > 0 ? { hours } : {}),
+    ...(timed >= total * 0.5 && timed > 0 ? { hours } : {}),
     longestStreak: { days: bestStreak.len, start: isoOfDayNum(bestStreak.start), end: isoOfDayNum(bestStreak.end) },
     longestGap: { days: bestGap.len, start: isoOfDayNum(bestGap.start), end: isoOfDayNum(bestGap.end) },
     busiestDay: { date: isoOfDayNum(busiest), count: bd.count, labels: bd.labels.map((l) => clip(l, 120)) },
@@ -194,7 +227,7 @@ export function computeStats(meta: SourceMeta, allRows: Row[], year: number): De
     top,
     highlights: highlights.slice(0, 6),
     ...(rating ? { rating } : {}),
-    extras: extras.slice(0, 8),
+    extras: mergeExtras(meta.extraFacts, extras),
   };
 
   const res = DeckStats.safeParse(stats);
