@@ -151,7 +151,7 @@ function ReadInner({ detected }: { detected: Detected }) {
               )}
               <p className="truncate text-sm text-[color:var(--color-muted)]">{detected.fileName}</p>
             </div>
-            <div className="text-right">
+            <div className="basis-full sm:basis-auto sm:text-right">
               <p className="font-display text-4xl font-extrabold leading-none" style={{ color: theme.accent }}>{fmtInt(parsed.rows.length)}</p>
               <p className="text-sm text-[color:var(--color-muted)]">{parsed.rows.length === 1 ? parsed.unit.singular : parsed.unit.plural} found</p>
             </div>
