@@ -144,8 +144,11 @@ function ReadInner({ detected }: { detected: Detected }) {
             <span className="grid h-14 w-14 place-items-center rounded-2xl text-[#12082e]" style={{ background: `linear-gradient(135deg, ${theme.accent}, ${theme.pop})` }}>{Icon.check}</span>
             <div className="min-w-0 flex-1">
               <p className="font-display text-2xl font-extrabold leading-tight">
-                {detected.kind === "parsed" ? parsed.formatLabel : mapping?.note || "A spreadsheet"}
+                {detected.kind === "parsed" ? parsed.formatLabel : "Read by AI"}
               </p>
+              {detected.kind !== "parsed" && mapping?.note && (
+                <p className="mt-1 text-sm text-[color:var(--color-muted)]">{mapping.note}</p>
+              )}
               <p className="truncate text-sm text-[color:var(--color-muted)]">{detected.fileName}</p>
             </div>
             <div className="text-right">

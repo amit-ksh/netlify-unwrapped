@@ -183,3 +183,15 @@ describe("detect", () => {
     expect(() => detectAndParse([{ name: "a.json", text: "{nope" }])).toThrow();
   });
 });
+
+import { cleanMerchant } from "./mapped";
+describe("cleanMerchant", () => {
+  it("keeps the merchant from noisy bank narrations", () => {
+    expect(cleanMerchant("UPI-SWIGGY-swiggy@icici")).toBe("Swiggy");
+    expect(cleanMerchant("UPI-UBER INDIA-uber@axisbank")).toBe("Uber");
+    expect(cleanMerchant("POS-AMAZON PAY INDIA")).toBe("Amazon Pay");
+    expect(cleanMerchant("UPI-BLUE TOKAI COFFEE-bluetokai@icici")).toBe("Blue Tokai Coffee");
+    expect(cleanMerchant("NEFT-RENT-SHAH PROPERTIES")).toBe("Rent Shah Properties");
+    expect(cleanMerchant("Coffee shop")).toBe("Coffee Shop");
+  });
+});

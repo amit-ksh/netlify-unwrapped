@@ -7,6 +7,18 @@ function has(t: CsvTable, h: string | undefined): h is string {
   return !!h && t.headers.includes(h);
 }
 
+/**
+ * Bank narrations are noisy ("UPI-SWIGGY-swiggy@icici", "POS 4521XX AMAZON PAY"). Keep the merchant.
+ */
+export function cleanMerchant(raw: string): string {
+  let s = raw.trim();
+  s = s.replace(/^(UPI|POS|NEFT|IMPS|RTGS|ACH|ECS|NACH|BIL|BILLPAY|CARD|DEBIT CARD|DC)[\s\-\/:]+/i, "");
+  s = s.split(/\s*[-\/]\s*/).filter((part) => part && !/@/.test(part) && !/^\d[\dX*]{3,}$/i.test(part) && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(part)).join(" ");
+  s = s.split(" ").filter((w) => !/^(PVT|PRIVATE|LTD|LIMITED|INDIA|IN)\.?$/i.test(w)).join(" ");
+  if (!s) return raw.trim();
+  return s.toLowerCase().split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ").slice(0, 120);
+}
+
 /** Apply an AI (or hand-edited) column mapping to the parsed CSV. */
 export function applyMapping(t: CsvTable, m: ColumnMapping): Parsed {
   const dateH = has(t, m.date) ? m.date : undefined;
@@ -43,7 +55,7 @@ export function applyMapping(t: CsvTable, m: ColumnMapping): Parsed {
     }
     rows.push({
       date: d.date,
-      label: cell(rec, labelH) || m.unit.singular,
+      label: (money ? cleanMerchant(cell(rec, labelH)) : cell(rec, labelH)) || m.unit.singular,
       group: cell(rec, groupH) || undefined,
       measure, rating, hasTime: d.hasTime,
     });

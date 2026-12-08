@@ -175,3 +175,9 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
   .deck-blob, .badge-spin, .dropzone::before, .skeleton { animation: none !important; }
   .btn, .chip, .tile { transition: none; }
 }
+
+/* Netlify adds a "Powered by Netlify" badge at the bottom right of free-plan sites.
+   On phones the deck is full-screen, so keep card text clear of it. */
+@media (max-width: 640px) {
+  .slide { padding-bottom: max(8cqw, calc(env(safe-area-inset-bottom) + 68px)); }
+}

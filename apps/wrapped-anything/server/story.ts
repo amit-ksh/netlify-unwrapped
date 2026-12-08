@@ -69,7 +69,7 @@ export function finalizeStory(raw: Story, s: DeckStats, name?: string | null): S
     let headline = headlineClean;
     if (!headline) headline = templateCard(resolved.kind, resolved.ref, resolved.pick)?.headline
       ?? fallback.cards.find((c) => c.kind === resolved.kind)?.headline ?? `Your ${s.year}`;
-    cards.push({ ...resolved, headline, body });
+    cards.push({ ...resolved, headline: groupDigits(headline), body: groupDigits(body) });
   }
 
   // intro first, outro last, only one of each.
@@ -103,6 +103,34 @@ export function finalizeStory(raw: Story, s: DeckStats, name?: string | null): S
   return { title, persona, cards, fallback: false };
 }
 
+/**
+ * One malformed card (unknown ref, missing headline) should cost that card, not the whole AI story.
+ * Bad refs are dropped so resolveCard can fall back to the kind's default ref.
+ */
+function keepValidCards(input: unknown): unknown {
+  if (!input || typeof input !== "object" || !Array.isArray((input as { cards?: unknown }).cards)) return input;
+  const cards = ((input as { cards: unknown[] }).cards)
+    .map((c) => {
+      if (!c || typeof c !== "object") return c;
+      const card = { ...(c as Record<string, unknown>) };
+      if (card.ref !== undefined && !StatRefSchema.safeParse(card.ref).success) delete card.ref;
+      if (card.pick !== undefined && typeof card.pick !== "string") card.pick = String(card.pick);
+      if (card.body === undefined) card.body = "";
+      return card;
+    })
+    .filter((c) => StoryCard.safeParse(c).success)
+    .slice(0, 10);
+  return { ...(input as object), cards };
+}
+
+/** "726341 INR" reads badly: add thousands separators to bare 4+ digit integers (years are left alone). */
+export function groupDigits(text: string): string {
+  return text.replace(/(?<![\d,.])\d{4,}(?![\d,]|\.\d)/g, (m) => {
+    const n = Number(m);
+    return m.length === 4 && n >= 1900 && n <= 2100 ? m : n.toLocaleString("en-US");
+  });
+}
+
 // ---------- AI: story ----------
 const STORY_SYSTEM = `You write the copy for a "year in review" story, in the spirit of Spotify Wrapped. Voice: warm, witty, slightly teasing, never mean. No emojis. Short punchy sentences.
 Rules:
@@ -131,7 +159,7 @@ export async function aiStory(s: DeckStats, name?: string | null): Promise<Story
     toolDescription: "Return the finished story for this deck.",
     inputSchema: toolSchema(Story),
     parse: Story,
-    prepare: (v) => clip(v, { title: 60, name: 40, line: 160, headline: 90, body: 220 }, { cards: 10 }),
+    prepare: (v) => keepValidCards(clip(v, { title: 60, name: 40, line: 160, headline: 90, body: 220 })),
     maxTokens: 1500,
   });
   return result.ok ? { ...result.value, fallback: false } : null;
@@ -173,8 +201,8 @@ export async function makeVerdict(a: Deck, b: Deck): Promise<Verdict> {
   const lines = result.value.lines.map((l) => stripUnknownNumbers(l, allowed)).filter(Boolean);
   const fallback = templateVerdict(a, b);
   const headline = hasUnknownNumber(result.value.headline, allowed) ? fallback.headline : result.value.headline;
-  if (lines.length < 2) return { headline, lines: fallback.lines, fallback: false };
-  return { headline, lines: lines.slice(0, 4), fallback: false };
+  if (lines.length < 2) return { headline: groupDigits(headline), lines: fallback.lines, fallback: false };
+  return { headline: groupDigits(headline), lines: lines.slice(0, 4).map(groupDigits), fallback: false };
 }
 
 // ---------- AI: column mapping ----------

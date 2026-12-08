@@ -394,3 +394,11 @@ describe("share shell", () => {
 test("contract: DeckStats schema accepts the fixture", () => {
   expect(DeckStats.safeParse(stats()).success).toBe(true);
 });
+
+describe("copy polish", () => {
+  test("big bare numbers get thousands separators, years and decimals do not", async () => {
+    const { groupDigits } = await import("../server/story.ts");
+    expect(groupDigits("Your total came to 726341 INR in 2026")).toBe("Your total came to 726,341 INR in 2026");
+    expect(groupDigits("Already 11,230 pages, 4.1 stars, 12345.5 km")).toBe("Already 11,230 pages, 4.1 stars, 12345.5 km");
+  });
+});
