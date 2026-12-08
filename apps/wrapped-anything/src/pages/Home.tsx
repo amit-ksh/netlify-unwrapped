@@ -36,10 +36,10 @@ function RotatingWord({ reduced }: { reduced: boolean }) {
 function MiniCard({ domain, n, label, rot, delay }: { domain: Domain; n: string; label: string; rot: number; delay: number }) {
   const t = THEMES[domain];
   return (
+    <div aria-hidden="true" style={{ transform: `rotate(${rot}deg)` }}>
     <div
-      aria-hidden="true"
       className="reveal relative flex aspect-[9/16] w-[9.5rem] flex-col justify-between overflow-hidden rounded-3xl p-4 shadow-2xl ring-1 ring-white/20 sm:w-44"
-      style={{ background: `linear-gradient(160deg, ${t.a}, ${t.b} 60%, ${t.c})`, transform: `rotate(${rot}deg)`, ["--d" as string]: delay }}
+      style={{ background: `linear-gradient(160deg, ${t.a}, ${t.b} 60%, ${t.c})`, ["--d" as string]: delay }}
     >
       <span className="text-[10px] font-bold uppercase tracking-[.16em]" style={{ color: t.accent }}>{t.name} · 2026</span>
       <div>
@@ -47,10 +47,11 @@ function MiniCard({ domain, n, label, rot, delay }: { domain: Domain; n: string;
         <div className="mt-1 font-display text-lg font-bold leading-tight text-white">{label}</div>
       </div>
     </div>
+    </div>
   );
 }
 
-interface GalleryItem { slug: string; title: string; domain: Domain }
+interface GalleryItem { slug: string; title: string; domain: Domain; persona?: string }
 
 export function Home() {
   useTitle("Your year, as a story");
@@ -195,14 +196,27 @@ export function Home() {
       {gallery.length > 0 && (
         <section className="mt-20" aria-labelledby="gallery-h">
           <h2 id="gallery-h" className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">See some finished decks</h2>
-          <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          <p className="mt-2 max-w-xl text-[color:var(--color-muted)]">Real decks, made from the sample files. Tap one to watch it.</p>
+          <ul className="mt-7 grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-3">
             {gallery.map((g) => {
               const t = THEMES[g.domain] ?? THEMES.other;
               return (
                 <li key={g.slug}>
-                  <Link to={`/w/${g.slug}`} className="flex aspect-[9/16] flex-col justify-between rounded-2xl p-4 text-white no-underline ring-1 ring-white/20 transition hover:-translate-y-1" style={{ background: `linear-gradient(160deg, ${t.a}, ${t.b} 60%, ${t.c})` }}>
-                    <span className="text-[10px] font-bold uppercase tracking-[.16em]" style={{ color: t.accent }}>{t.name}</span>
-                    <span className="font-display text-xl font-extrabold leading-tight">{g.title}</span>
+                  <Link
+                    to={`/w/${g.slug}`}
+                    className="group relative flex h-full min-h-[14rem] flex-col justify-between overflow-hidden rounded-3xl p-4 text-white no-underline ring-1 ring-white/20 transition duration-200 hover:-translate-y-1 hover:ring-white/50 sm:min-h-[16rem] sm:p-6"
+                    style={{ background: `linear-gradient(155deg, ${t.a}, ${t.b} 58%, ${t.c})` }}
+                    aria-label={`${g.title}${g.persona ? `, ${g.persona}` : ""}, ${t.name} deck`}
+                  >
+                    <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full opacity-40 blur-2xl" style={{ background: `radial-gradient(circle, ${t.pop}, transparent 70%)` }} />
+                    <span className="relative text-[11px] font-bold uppercase tracking-[.16em]" style={{ color: t.accent }}>{t.name} · 2026</span>
+                    <span className="relative mt-6 block">
+                      <span className="block font-display text-xl font-extrabold leading-[1.08] tracking-tight [text-wrap:balance] sm:text-2xl">{g.title}</span>
+                      {g.persona && (
+                        <span className="mt-2.5 inline-block rounded-full px-2.5 py-1 text-[12px] font-bold leading-tight text-[#14102e] sm:text-[13px]" style={{ background: t.accent }}>{g.persona}</span>
+                      )}
+                      <span className="mt-3 block text-sm font-semibold opacity-90">Watch the deck <span aria-hidden="true">&rarr;</span></span>
+                    </span>
                   </Link>
                 </li>
               );

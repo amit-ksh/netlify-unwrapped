@@ -211,11 +211,11 @@ function YearMatrix({ stats, span, kind }: { stats: DeckStats; span: { start: st
   let idx = 0;
   return (
     <div role="img" aria-label={`Calendar of ${stats.year} with the ${kind === "streak" ? "longest streak" : "longest break"} highlighted, ${fmtIso(span.start)} to ${fmtIso(span.end)}`}>
-      <div className="flex flex-col gap-[1.3cqw]" aria-hidden="true">
+      <div className="flex flex-col gap-[1.5cqw]" aria-hidden="true">
         {Array.from({ length: 12 }, (_, m) => (
           <div key={m} className="flex items-center gap-[1.2cqw]">
-            <span className="w-[4.6cqw] text-[max(9px,2.7cqw)] font-bold opacity-90">{MONTH_NAMES[m]!.slice(0, 3)}</span>
-            <div className="grid flex-1 grid-cols-[repeat(31,minmax(0,1fr))] gap-[.45cqw]">
+            <span className="w-[7.4cqw] shrink-0 text-[max(11px,3.3cqw)] font-bold leading-none opacity-95">{MONTH_NAMES[m]!.slice(0, 3)}</span>
+            <div className="grid flex-1 grid-cols-[repeat(31,minmax(0,1fr))] gap-[.35cqw]">
               {Array.from({ length: 31 }, (_, k) => {
                 if (k + 1 > MONTH_DAYS(stats.year, m)) return <i key={k} />;
                 const n = Math.round(Date.UTC(stats.year, m, k + 1) / 86400000);
@@ -223,8 +223,8 @@ function YearMatrix({ stats, span, kind }: { stats: DeckStats; span: { start: st
                 const delay = on ? 500 + (idx++) * Math.min(40, 1600 / Math.max(1, b - a + 1)) : 0;
                 return (
                   <i key={k} className={on ? "cell" : ""} style={{
-                    height: "3.5cqw", borderRadius: "28%", ...(on ? d(delay) : {}),
-                    background: on ? (kind === "streak" ? "var(--accent)" : "var(--pop)") : "rgba(255,255,255,.2)",
+                    height: "5cqw", borderRadius: "32%", ...(on ? d(delay) : {}),
+                    background: on ? (kind === "streak" ? "var(--accent)" : "var(--pop)") : "rgba(255,255,255,.24)",
                     boxShadow: on ? `0 0 2.4cqw -.4cqw ${kind === "streak" ? "var(--accent)" : "var(--pop)"}` : undefined,
                   }} />
                 );

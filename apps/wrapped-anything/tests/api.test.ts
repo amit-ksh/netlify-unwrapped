@@ -402,3 +402,14 @@ describe("copy polish", () => {
     expect(groupDigits("Already 11,230 pages, 4.1 stars, 12345.5 km")).toBe("Already 11,230 pages, 4.1 stars, 12345.5 km");
   });
 });
+
+describe("shorten", () => {
+  test("keeps whole sentences, otherwise cuts at a word with an ellipsis", async () => {
+    const { shorten } = await import("../server/ai.ts");
+    expect(shorten("Asha read more books this year. Rohan took longer with each one, and enjoyed it.", 40)).toBe("Asha read more books this year.");
+    const cut = shorten("A single very long sentence that keeps going without any full stop at all", 30);
+    expect(cut.endsWith("…")).toBe(true);
+    expect(cut.length).toBeLessThanOrEqual(30);
+    expect(shorten("Short.", 30)).toBe("Short.");
+  });
+});

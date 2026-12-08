@@ -124,9 +124,23 @@ export async function callTool<S extends z.ZodType>(opts: ToolCall<S>): Promise<
 }
 
 /** Truncate strings at the given max lengths (by key) and arrays at maxItems, recursively. */
+/**
+ * Fit text in `max` chars without ending mid-thought: keep whole sentences when at least one fits,
+ * otherwise cut at a word boundary with an ellipsis.
+ */
+export function shorten(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max);
+  const end = Math.max(head.lastIndexOf(". "), head.lastIndexOf("! "), head.lastIndexOf("? "));
+  if (end >= 20) return head.slice(0, end + 1);
+  if (/[.!?]$/.test(head)) return head;
+  const space = head.lastIndexOf(" ", max - 2);
+  return `${head.slice(0, space > 20 ? space : max - 1).replace(/[\s,;:]+$/, "")}…`;
+}
+
 export function clip(input: unknown, max: Record<string, number>, maxItems: Record<string, number> = {}): unknown {
   const walk = (v: unknown, key: string): unknown => {
-    if (typeof v === "string") return max[key] && v.length > max[key]! ? `${v.slice(0, max[key]! - 1).trimEnd()}…` : v;
+    if (typeof v === "string") return max[key] && v.length > max[key]! ? shorten(v, max[key]!) : v;
     if (Array.isArray(v)) return (maxItems[key] ? v.slice(0, maxItems[key]) : v).map((x) => walk(x, key));
     if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, k)]));
     return v;

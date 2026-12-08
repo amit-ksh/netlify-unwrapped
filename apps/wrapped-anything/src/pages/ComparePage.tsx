@@ -106,7 +106,7 @@ export function ComparePage() {
                 </div>
                 <p className="mt-4 font-display text-xl font-bold" style={{ color: t.pop }}>{dk.story.persona.name}</p>
                 <p className="mt-1 text-[color:var(--color-muted)]">{dk.story.persona.line}</p>
-                <Link to={`/w/${dk.slug}`} className="mt-5 inline-flex w-fit items-center gap-2 font-bold underline decoration-2 underline-offset-4">Watch {String(nm) === "You" ? "your" : "their"} deck &rarr;</Link>
+                <Link to={`/w/${dk.slug}`} className="mt-3 inline-flex min-h-11 w-fit items-center gap-2 font-bold underline decoration-2 underline-offset-4">Watch {String(nm) === "You" ? "your" : "their"} deck &rarr;</Link>
               </article>
             );
           })}

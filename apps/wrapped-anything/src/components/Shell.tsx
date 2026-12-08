@@ -3,7 +3,7 @@ import { Link } from "react-router";
 
 export function Logo({ className = "" }: { className?: string }) {
   return (
-    <Link to="/" className={`inline-flex items-center gap-2.5 font-display text-lg font-extrabold tracking-tight no-underline text-white ${className}`} aria-label="Wrapped Anything, home">
+    <Link to="/" className={`inline-flex min-h-11 items-center gap-2.5 font-display text-lg font-extrabold tracking-tight no-underline text-white ${className}`} aria-label="Wrapped Anything, home">
       <svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true">
         <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffd166" /><stop offset=".5" stopColor="#ff6bd6" /><stop offset="1" stopColor="#7df3ff" /></linearGradient></defs>
         <rect x="8" y="4" width="48" height="56" rx="12" fill="url(#lg)" />
@@ -20,10 +20,10 @@ export function Page({ children, narrow = false }: { children: ReactNode; narrow
       <div className="aurora" aria-hidden="true" />
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
         <Logo />
-        <a className="text-sm font-semibold text-[color:var(--color-muted)] underline-offset-4 hover:text-white hover:underline" href="/#how">How it works</a>
+        <a className="inline-flex min-h-11 items-center text-sm font-semibold text-[color:var(--color-muted)] underline-offset-4 hover:text-white hover:underline" href="/#how">How it works</a>
       </header>
       <main id="main" className={`mx-auto w-full px-5 pb-20 sm:px-8 ${narrow ? "max-w-3xl" : "max-w-6xl"}`}>{children}</main>
-      <footer className="mx-auto max-w-6xl px-5 pb-10 text-sm text-[color:var(--color-muted)] sm:px-8">
+      <footer className="page-footer mx-auto max-w-6xl px-5 pb-10 text-sm text-[color:var(--color-muted)] sm:px-8">
         Built for Netlify Unwrapped. AI Gateway writes the story, Netlify Database keeps the decks. Your raw file stays on your device.
       </footer>
     </div>

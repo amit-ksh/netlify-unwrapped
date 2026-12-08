@@ -198,7 +198,8 @@ export async function makeVerdict(a: Deck, b: Deck): Promise<Verdict> {
   });
   if (!result.ok) return templateVerdict(a, b);
   const allowed = allowedNumbers(a.stats, b.stats);
-  const lines = result.value.lines.map((l) => stripUnknownNumbers(l, allowed)).filter(Boolean);
+  // Lines cut mid-sentence by clip() read as broken; drop them (the template fills in if too few remain).
+  const lines = result.value.lines.map((l) => stripUnknownNumbers(l, allowed)).filter((l) => l && !l.endsWith("…"));
   const fallback = templateVerdict(a, b);
   const headline = hasUnknownNumber(result.value.headline, allowed) ? fallback.headline : result.value.headline;
   if (lines.length < 2) return { headline: groupDigits(headline), lines: fallback.lines, fallback: false };

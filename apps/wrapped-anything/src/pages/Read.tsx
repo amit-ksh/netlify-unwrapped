@@ -120,7 +120,7 @@ function ReadInner({ detected }: { detected: Detected }) {
   return (
     <Page narrow>
       <div className="reveal">
-        <Link to="/" className="text-sm font-semibold text-[color:var(--color-muted)] underline-offset-4 hover:text-white hover:underline">&larr; Choose a different file</Link>
+        <Link to="/" className="inline-flex min-h-11 items-center text-sm font-semibold text-[color:var(--color-muted)] underline-offset-4 hover:text-white hover:underline">&larr; Choose a different file</Link>
         <h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Here is what I found</h1>
       </div>
 

@@ -187,6 +187,7 @@ export function DeckViewer({ deck }: { deck: Deck }) {
         </div>
       </div>
 
+      <h1 className="sr-only-live">{deck.story.title}</h1>
       <div className="sr-only-live" aria-live="polite" aria-atomic="true">{announce}</div>
       {paused && !grid && !hidden && manualPause && <p className="sr-only-live" role="status">Paused</p>}
 
@@ -232,7 +233,7 @@ function OutroCard({ ctx, card, deck, owner, busy, confirmDel, setConfirmDel, on
     <>
       <p className="kicker reveal" style={d(0)}>{THEMES[stats.domain].name} · {stats.year} · the end</p>
       <h2 className="h-card reveal mt-[4cqw]" style={{ ...d(120), fontSize: "max(26px, 9cqw)" }}>{card.headline}</h2>
-      <p className="p-card reveal mt-[3cqw]" style={d(250)}>{card.body}</p>
+      <p className="p-card reveal mt-[4.5cqw]" style={d(250)}>{card.body}</p>
       <div className="reveal mt-[6cqw] flex flex-col gap-[2.6cqw]" style={d(400)} data-nonav>
         <button type="button" className="outro-btn primary" onClick={onShare}>Share this deck</button>
         <button type="button" className="outro-btn" onClick={onSave} disabled={busy}>Save as image</button>

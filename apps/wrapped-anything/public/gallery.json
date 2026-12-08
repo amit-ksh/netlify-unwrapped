@@ -1,1 +1,38 @@
-[]
+[
+  {
+    "slug": "q8x83462",
+    "title": "Priya's 2026 in Books",
+    "domain": "books",
+    "persona": "The Steady Page-Turner"
+  },
+  {
+    "slug": "pwt5kr7r",
+    "title": "Your 2026 in Movies",
+    "domain": "movies",
+    "persona": "The October Marathoner"
+  },
+  {
+    "slug": "xujd8e7q",
+    "title": "Kabir's 2026 in Fitness",
+    "domain": "fitness",
+    "persona": "The Early Bird Roadrunner"
+  },
+  {
+    "slug": "aaenkjfr",
+    "title": "Your 2026 in Music",
+    "domain": "music",
+    "persona": "The Weekend Night Shuffler"
+  },
+  {
+    "slug": "3ksap8fs",
+    "title": "Meera's 2026 in Meetings",
+    "domain": "meetings",
+    "persona": "The Calendar Conductor"
+  },
+  {
+    "slug": "kc2ptukh",
+    "title": "Dev's 2026 in Spending",
+    "domain": "spending",
+    "persona": "The Delivery Devotee"
+  }
+]

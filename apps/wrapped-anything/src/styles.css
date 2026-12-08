@@ -30,7 +30,7 @@ button { cursor: pointer; }
 
 /* ---------- Page-level ambience ---------- */
 .aurora {
-  position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+  position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
   background:
     radial-gradient(60rem 40rem at 10% -10%, rgba(142, 27, 134, .55), transparent 60%),
     radial-gradient(50rem 36rem at 95% 10%, rgba(15, 108, 133, .5), transparent 60%),
@@ -180,4 +180,7 @@ select.field { appearance: none; background-image: url("data:image/svg+xml;utf8,
    On phones the deck is full-screen, so keep card text clear of it. */
 @media (max-width: 640px) {
   .slide { padding-bottom: max(8cqw, calc(env(safe-area-inset-bottom) + 68px)); }
+  .slide.scroll { padding-bottom: max(14cqw, calc(env(safe-area-inset-bottom) + 96px)); }
+  .grid-overlay { padding-bottom: max(40px, calc(env(safe-area-inset-bottom) + 72px)); }
+  .page-footer { padding-bottom: 5.5rem; }
 }
