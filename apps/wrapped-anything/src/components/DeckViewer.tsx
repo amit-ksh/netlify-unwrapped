@@ -1,0 +1,274 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
+import { useNavigate } from "react-router";
+import type { Deck, StoryCard } from "../../shared/api";
+import { deleteDeck, errorMessage, forgetDeleteKey, getDeleteKey } from "../lib/api";
+import { useReducedMotion, useTitle } from "../lib/hooks";
+import { downloadBlob, renderShareImage } from "../lib/shareImage";
+import { useStore } from "../lib/store";
+import { THEMES, themeVars } from "../lib/themes";
+import { CardView, type CardCtx } from "./CardView";
+import { Icon } from "./Shell";
+
+const DUR: Record<StoryCard["kind"], number> = { intro: 5000, number: 6000, top: 7500, months: 7000, rhythm: 7500, streak: 7000, highlight: 6500, persona: 7000, outro: 6000 };
+const ANGLES = [160, 205, 135, 185, 150, 215];
+const BLOBS = [
+  [[-25, -18, 80, "accent"], [40, 62, 90, "pop"]],
+  [[48, -22, 85, "pop"], [-30, 70, 80, "accent"]],
+  [[-20, 30, 90, "accent"], [55, 78, 70, "pop"]],
+] as const;
+
+const isInteractive = (t: EventTarget | null) => t instanceof Element && !!t.closest("button, a, input, select, textarea, summary, [data-nonav]");
+
+export function DeckViewer({ deck }: { deck: Deck }) {
+  const { stats, story } = deck;
+  const nav = useNavigate();
+  const reduced = useReducedMotion();
+  const { setCompareWith } = useStore();
+  const theme = THEMES[stats.domain];
+  const n = story.cards.length;
+  const [i, setI] = useState(0);
+  const [dir, setDir] = useState<"next" | "prev">("next");
+  const [manualPause, setManualPause] = useState(false);
+  const [held, setHeld] = useState(false);
+  const [grid, setGrid] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const deleteKey = useMemo(() => getDeleteKey(deck.slug), [deck.slug]);
+  const owner = deleteKey !== null;
+  const card = story.cards[i]!;
+  useTitle(story.title);
+
+  const paused = manualPause || held || grid || hidden;
+  const go = useCallback((to: number) => {
+    setI((cur) => {
+      const next = Math.max(0, Math.min(n - 1, to));
+      if (next !== cur) setDir(next > cur ? "next" : "prev");
+      return next;
+    });
+  }, [n]);
+  const next = useCallback(() => setI((c) => { if (c < n - 1) { setDir("next"); return c + 1; } return c; }), [n]);
+  const prev = useCallback(() => setI((c) => { if (c > 0) { setDir("prev"); return c - 1; } return c; }), []);
+
+  // Keyboard
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      const typing = !!t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
+      if (e.key === "Escape") { setGrid((g) => !g); return; }
+      if (grid || typing) return;
+      if (e.key === "ArrowRight") { e.preventDefault(); next(); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); prev(); }
+      else if (e.key === " " && !(t && t.closest("button, a, summary"))) { e.preventDefault(); setManualPause((p) => !p); }
+      else if (e.key === "Home") go(0);
+      else if (e.key === "End") go(n - 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [grid, next, prev, go, n]);
+
+  useEffect(() => {
+    const on = () => setHidden(document.hidden);
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
+  }, []);
+
+  // Pointer: tap zones, swipe, hold to pause
+  const ptr = useRef<{ x: number; y: number; t: number; hold: ReturnType<typeof setTimeout> | null; held: boolean; skip: boolean } | null>(null);
+  const onDown = (e: RPointerEvent<HTMLDivElement>) => {
+    const skip = isInteractive(e.target);
+    const st = { x: e.clientX, y: e.clientY, t: Date.now(), hold: null as ReturnType<typeof setTimeout> | null, held: false, skip };
+    if (!skip) st.hold = setTimeout(() => { st.held = true; setHeld(true); }, 220);
+    ptr.current = st;
+  };
+  const finish = () => {
+    const st = ptr.current;
+    if (st?.hold) clearTimeout(st.hold);
+    setHeld(false);
+  };
+  const onUp = (e: RPointerEvent<HTMLDivElement>) => {
+    const st = ptr.current;
+    if (!st) return;
+    finish();
+    ptr.current = null;
+    if (st.skip) return;
+    const dx = e.clientX - st.x, dy = e.clientY - st.y;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) { dx < 0 ? next() : prev(); return; }
+    if (st.held || Math.abs(dy) > 24) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    if (e.clientX - r.left < r.width * 0.3) prev(); else next();
+  };
+  const onCancel = () => { finish(); ptr.current = null; };
+
+  const autoplay = !reduced && i < n - 1;
+  const segDur = DUR[card.kind];
+
+  // Actions
+  const url = `${location.origin}/w/${deck.slug}`;
+  const [toast, setToast] = useState("");
+  const [busy, setBusy] = useState(false);
+  const flash = (m: string) => { setToast(m); setTimeout(() => setToast((t) => (t === m ? "" : t)), 3500); };
+  const share = async (text: string) => {
+    const data = { title: story.title, text, url };
+    try {
+      if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) { await navigator.share(data); return; }
+    } catch (e) { if ((e as Error).name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(url); flash("Link copied to your clipboard."); } catch { flash(`Copy this link: ${url}`); }
+  };
+  const saveImage = async () => {
+    setBusy(true);
+    try { downloadBlob(await renderShareImage(deck), `wrapped-${deck.slug}.png`); flash("Image saved."); }
+    catch { flash("Sorry, I could not make the image."); }
+    finally { setBusy(false); }
+  };
+  const [confirmDel, setConfirmDel] = useState(false);
+  const onDelete = async () => {
+    if (!deleteKey) return;
+    setBusy(true);
+    try {
+      await deleteDeck(deck.slug, deleteKey);
+      forgetDeleteKey(deck.slug);
+      nav("/", { replace: true });
+    } catch (e) { setBusy(false); setConfirmDel(false); flash(errorMessage(e)); }
+  };
+
+  const ctx: CardCtx = { stats, story, name: deck.name };
+  const bl = BLOBS[i % BLOBS.length]!;
+  const vars = themeVars(stats.domain) as CSSProperties;
+  const announce = `Card ${i + 1} of ${n}. ${card.headline}. ${card.body}`;
+
+  return (
+    <div className="deck-wrap" style={vars}>
+      <div className="deck-backdrop" aria-hidden="true" />
+      <div className="deck-frame">
+        <div className="deck-card" style={{ ["--ang" as string]: `${ANGLES[i % ANGLES.length]}deg` }} role="region" aria-roledescription="story" aria-label={story.title}
+          onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={onCancel} onPointerLeave={() => { if (ptr.current?.hold) finish(); }}>
+          <div className="deck-bg" aria-hidden="true" />
+          {bl.map(([x, y, s, c], k) => (
+            <div key={`${i}-${k}`} className="deck-blob" aria-hidden="true" style={{ left: `${x}%`, top: `${y}%`, width: `${s}%`, aspectRatio: "1", background: `radial-gradient(circle, ${c === "accent" ? theme.accent : theme.pop}55, transparent 68%)`, animationDelay: `${k * -5}s` }} />
+          ))}
+          <div className="deck-grain" aria-hidden="true" />
+
+          <div className="deck-progress" aria-hidden="true" data-nonav>
+            {story.cards.map((c, k) => (
+              <div key={k} className="seg" data-state={k < i ? "done" : k === i ? "active" : "idle"} data-static={String(!autoplay)}>
+                <i key={k === i ? `a${i}` : "x"}
+                  style={{ ["--dur" as string]: `${segDur}ms`, animationPlayState: paused ? "paused" : "running" }}
+                  onAnimationEnd={(e) => { if (k === i && e.animationName === "fill" && autoplay) next(); }} />
+              </div>
+            ))}
+          </div>
+          <div className="deck-head" data-nonav>
+            <span className="deck-brand">Wrapped Anything</span>
+            <div className="flex items-center gap-[2cqw]">
+              {autoplay && (
+                <button type="button" className="icon-btn" onClick={() => setManualPause((p) => !p)} aria-label={manualPause ? "Resume the story" : "Pause the story"} aria-pressed={manualPause}>
+                  {manualPause ? Icon.play : Icon.pause}
+                </button>
+              )}
+              <button type="button" className="icon-btn" onClick={() => setGrid(true)} aria-label="Show all cards" aria-haspopup="dialog">{Icon.grid}</button>
+              <button type="button" className="icon-btn" onClick={() => nav("/")} aria-label="Leave the story">{Icon.close}</button>
+            </div>
+          </div>
+
+          <div key={i} className={`slide ${card.kind === "outro" ? "scroll" : ""}`} data-dir={dir} data-kind={card.kind}>
+            {card.kind === "outro" ? (
+              <OutroCard ctx={ctx} card={card} deck={deck} owner={owner} busy={busy} confirmDel={confirmDel} setConfirmDel={setConfirmDel}
+                onShare={() => share(owner ? `My ${stats.year} in ${theme.name}. Think you can beat it?` : story.title)}
+                onSave={saveImage} onDelete={onDelete}
+                onChallenge={() => share(`Think you had a better ${stats.year}? Make yours, then tap "Make mine and compare" on my deck.`)}
+                onMake={() => { setCompareWith(owner ? null : deck.slug); nav("/"); }} toast={toast} />
+            ) : (
+              <CardView ctx={ctx} card={card} />
+            )}
+          </div>
+
+          <button type="button" className="nav-edge prev sr-only-focusable" onClick={prev} disabled={i === 0} aria-label="Previous card">{Icon.left}</button>
+          <button type="button" className="nav-edge next sr-only-focusable" onClick={next} disabled={i === n - 1} aria-label="Next card">{Icon.right}</button>
+        </div>
+      </div>
+
+      <div className="sr-only-live" aria-live="polite" aria-atomic="true">{announce}</div>
+      {paused && !grid && !hidden && manualPause && <p className="sr-only-live" role="status">Paused</p>}
+
+      {grid && <GridOverlay deck={deck} current={i} onPick={(k) => { go(k); setGrid(false); }} onClose={() => setGrid(false)} />}
+    </div>
+  );
+}
+
+function GridOverlay({ deck, current, onPick, onClose }: { deck: Deck; current: number; onPick: (i: number) => void; onClose: () => void }) {
+  const t = THEMES[deck.stats.domain];
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => { first.current?.focus(); }, []);
+  return (
+    <div className="grid-overlay" role="dialog" aria-modal="true" aria-label="All cards" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="mx-auto max-w-5xl">
+        <div className="mb-5 flex items-center justify-between">
+          <h2 className="font-display text-2xl font-extrabold">{deck.story.title}</h2>
+          <button ref={first} type="button" className="btn btn-ghost" onClick={onClose}>Back to the story <span className="text-xs opacity-75">Esc</span></button>
+        </div>
+        <ol className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
+          {deck.story.cards.map((c, k) => (
+            <li key={k}>
+              <button type="button" className="tile w-full" aria-current={k === current} onClick={() => onPick(k)}
+                style={{ background: `linear-gradient(${ANGLES[k % ANGLES.length]}deg, ${t.a}, ${t.b} 55%, ${t.c})` }}>
+                <span className="text-[10px] font-bold uppercase tracking-[.14em]" style={{ color: t.accent }}>{k + 1} · {c.kind}</span>
+                <span className="font-display text-[clamp(.8rem,2.4vw,1.05rem)] font-extrabold leading-tight [overflow-wrap:anywhere]" style={{ display: "-webkit-box", WebkitLineClamp: 5, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{c.headline}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
+function OutroCard({ ctx, card, deck, owner, busy, confirmDel, setConfirmDel, onShare, onSave, onDelete, onChallenge, onMake, toast }: {
+  ctx: CardCtx; card: StoryCard; deck: Deck; owner: boolean; busy: boolean; confirmDel: boolean;
+  setConfirmDel: (v: boolean) => void; onShare: () => void; onSave: () => void; onDelete: () => void; onChallenge: () => void; onMake: () => void; toast: string;
+}) {
+  const { stats } = ctx;
+  const d = (ms: number): CSSProperties => ({ ["--d" as string]: ms });
+  return (
+    <>
+      <p className="kicker reveal" style={d(0)}>{THEMES[stats.domain].name} · {stats.year} · the end</p>
+      <h2 className="h-card reveal mt-[4cqw]" style={{ ...d(120), fontSize: "max(26px, 9cqw)" }}>{card.headline}</h2>
+      <p className="p-card reveal mt-[3cqw]" style={d(250)}>{card.body}</p>
+      <div className="reveal mt-[6cqw] flex flex-col gap-[2.6cqw]" style={d(400)} data-nonav>
+        <button type="button" className="outro-btn primary" onClick={onShare}>Share this deck</button>
+        <button type="button" className="outro-btn" onClick={onSave} disabled={busy}>Save as image</button>
+        {owner ? (
+          <button type="button" className="outro-btn" onClick={onChallenge}>Compare with a friend</button>
+        ) : (
+          <button type="button" className="outro-btn primary" onClick={onMake}>Make mine and compare</button>
+        )}
+        {owner ? (
+          <a className="outro-btn" href="/">Make another</a>
+        ) : (
+          <a className="outro-btn" href="/">Make your own</a>
+        )}
+      </div>
+      {owner && (
+        <p className="reveal mt-[3cqw] text-[max(12px,3.5cqw)] opacity-90" style={d(550)}>
+          To compare, send your link to a friend. They tap “Make mine and compare”, and you both get the duel.
+        </p>
+      )}
+      {owner && (
+        <div className="reveal mt-[5cqw]" style={d(650)} data-nonav>
+          {confirmDel ? (
+            <div role="alertdialog" aria-label="Confirm delete" className="rounded-[4cqw] border border-white/40 bg-black/30 p-[4cqw]">
+              <p className="p-card">Delete this deck for good? The link will stop working.</p>
+              <div className="mt-[3cqw] flex gap-[2.4cqw]">
+                <button type="button" className="outro-btn danger" onClick={onDelete} disabled={busy}>{busy ? "Deleting…" : "Yes, delete"}</button>
+                <button type="button" className="outro-btn" onClick={() => setConfirmDel(false)}>Keep it</button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="outro-btn danger" onClick={() => setConfirmDel(true)}>Delete this deck</button>
+          )}
+        </div>
+      )}
+      <p role="status" className="mt-[3cqw] min-h-[6cqw] text-[max(13px,3.8cqw)] font-semibold">{toast}</p>
+      <p className="sr-only">{deck.name ? `${deck.name}'s deck` : "Deck"} at /w/{deck.slug}</p>
+    </>
+  );
+}
