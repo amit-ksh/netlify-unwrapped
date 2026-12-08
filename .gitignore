@@ -5,3 +5,4 @@ dist
 *.tsbuildinfo
 apps/wishlist-unwrap/netlify/server/spa-shell.ts
 .dev.log
+apps/wrapped-anything/netlify/server/spa-shell.ts

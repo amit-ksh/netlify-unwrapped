@@ -1,0 +1,17 @@
+# Netlify project "wrapped-anything": base directory unset (repo root), package directory
+# apps/wrapped-anything, production branch `week2` (Week 1's site only builds `master`).
+
+[build]
+  command = "pnpm --filter wrapped-anything build && node apps/wrapped-anything/scripts/stage-migrations.mjs"
+  publish = "apps/wrapped-anything/dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+[dev]
+  framework = "#static"
+  command = "pnpm --filter wrapped-anything exec vite build --watch"
+  publish = "dist"
+
+[context.dev.db.migrations]
+  path = "netlify/database/migrations"
