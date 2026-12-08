@@ -87,12 +87,18 @@ importers:
 
   apps/wrapped-anything:
     dependencies:
+      '@netlify/blobs':
+        specifier: ^11.1.12
+        version: 11.1.12(supports-color@11.0.0)
       '@netlify/database':
         specifier: 2.0.4
         version: 2.0.4
       '@netlify/server':
         specifier: 0.1.6
         version: 0.1.6
+      '@resvg/resvg-wasm':
+        specifier: ^2.6.2
+        version: 2.6.2
       hono:
         specifier: 4.13.23
         version: 4.13.23
@@ -1201,6 +1207,10 @@ packages:
 
   '@remix-run/route-pattern@0.22.1':
     resolution: {integrity: sha512-czdGJWh09Lapvcqt7Vb09KlrU2PhRJ8xQaI+AItTuD9aDJ5MAgxnS38lnys6Ll+6RJEqPiaUqTwIQhVLwFvv+w==}
+
+  '@resvg/resvg-wasm@2.6.2':
+    resolution: {integrity: sha512-FqALmHI8D4o6lk/LRWDnhw95z5eO+eAa6ORjVg09YRR7BkcM6oPHU9uyC0gtQG5vpFLvgpeU4+zEAz2H8APHNw==}
+    engines: {node: '>= 10'}
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
     resolution: {integrity: sha512-xCW8CkL/ualx/SbYqeG9iK87lJCZGDQ0soE+kaORJ0Bd+pHALyE4qK7BStmEAyYWLEzZ3/biSIpA6/7GDFvzIg==}
@@ -5862,6 +5872,8 @@ snapshots:
       - supports-color
 
   '@remix-run/route-pattern@0.22.1': {}
+
+  '@resvg/resvg-wasm@2.6.2': {}
 
   '@rolldown/binding-android-arm-eabi@1.3.4':
     optional: true

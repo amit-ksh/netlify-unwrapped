@@ -6,3 +6,4 @@ dist
 apps/wishlist-unwrap/netlify/server/spa-shell.ts
 .dev.log
 apps/wrapped-anything/netlify/server/spa-shell.ts
+apps/wrapped-anything/netlify/server/og-assets.ts

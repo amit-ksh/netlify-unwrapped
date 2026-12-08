@@ -6,14 +6,16 @@
   },
   "type": "module",
   "scripts": {
-    "dev": "node scripts/embed-shell.mjs --if-missing && netlify dev",
-    "build": "vite build && node scripts/embed-shell.mjs",
-    "test": "node scripts/embed-shell.mjs --if-missing && vitest run --pool=threads --config tests/vitest.config.ts",
-    "typecheck": "node scripts/embed-shell.mjs --if-missing && tsc -p . && tsc -p netlify/server"
+    "dev": "node scripts/embed-shell.mjs --if-missing && node scripts/embed-og-assets.mjs --if-missing && netlify dev",
+    "build": "node scripts/embed-og-assets.mjs && vite build && node scripts/embed-shell.mjs",
+    "test": "node scripts/embed-shell.mjs --if-missing && node scripts/embed-og-assets.mjs --if-missing && vitest run --pool=threads --config tests/vitest.config.ts",
+    "typecheck": "node scripts/embed-shell.mjs --if-missing && node scripts/embed-og-assets.mjs --if-missing && tsc -p . && tsc -p netlify/server"
   },
   "dependencies": {
+    "@netlify/blobs": "^11.1.12",
     "@netlify/database": "2.0.4",
     "@netlify/server": "0.1.6",
+    "@resvg/resvg-wasm": "^2.6.2",
     "hono": "4.13.23",
     "papaparse": "^5.7.1",
     "react": "19.3.1",

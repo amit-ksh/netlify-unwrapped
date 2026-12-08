@@ -520,7 +520,7 @@ describe("share shell", () => {
     expect(html).not.toContain("<script>alert");
     expect(html).toContain("&lt;b&gt;");
     expect(await (await request("/w/unknown1")).text()).toContain("<title>Wrapped Anything</title>");
-    expect(await (await request("/anything")).text()).toContain('property="og:title"');
+    expect(await (await request("/anything")).text()).toContain('property="og:url"');
   });
 });
 

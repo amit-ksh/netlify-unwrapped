@@ -4,6 +4,7 @@ import type { Deck, StoryCard } from "../../shared/api";
 import { deleteDeck, errorMessage, forgetDeleteKey, getDeleteKey } from "../lib/api";
 import { useReducedMotion, useTitle } from "../lib/hooks";
 import { downloadBlob, renderShareImage } from "../lib/shareImage";
+import { ShareSheet } from "./ShareSheet";
 import { useStore } from "../lib/store";
 import { paper, paperUrl, stripShape } from "../lib/paper";
 import { THEMES, themeVars } from "../lib/themes";
@@ -51,6 +52,8 @@ export function DeckViewer({ deck }: { deck: Deck }) {
   const [gridClosing, setGridClosing] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [opening, setOpening] = useState(true);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareMode, setShareMode] = useState<"deck" | "challenge">("deck");
   useEffect(() => {
     const id = setTimeout(() => setOpening(false), reduced ? 420 : 1100);
     return () => clearTimeout(id);
@@ -60,7 +63,7 @@ export function DeckViewer({ deck }: { deck: Deck }) {
   const card = story.cards[i]!;
   useTitle(story.title);
 
-  const paused = manualPause || held || (grid && !gridClosing) || hidden || opening;
+  const paused = manualPause || held || (grid && !gridClosing) || hidden || opening || shareOpen;
   const go = useCallback((to: number) => {
     const cur = iRef.current;
     const nx = Math.max(0, Math.min(n - 1, to));
@@ -92,7 +95,7 @@ export function DeckViewer({ deck }: { deck: Deck }) {
   // Keyboard
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || shareOpen) return;
       const t = e.target as HTMLElement | null;
       const typing = !!t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
       if (e.key === "Escape") { toggleGrid(); return; }
@@ -105,7 +108,7 @@ export function DeckViewer({ deck }: { deck: Deck }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [grid, next, prev, go, n, toggleGrid]);
+  }, [grid, next, prev, go, n, toggleGrid, shareOpen]);
 
   useEffect(() => {
     const on = () => setHidden(document.hidden);
@@ -148,13 +151,10 @@ export function DeckViewer({ deck }: { deck: Deck }) {
   const [toast, setToast] = useState("");
   const [busy, setBusy] = useState(false);
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast((t) => (t === m ? "" : t)), 3500); };
-  const share = async (text: string) => {
-    const data = { title: story.title, text, url };
-    try {
-      if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) { await navigator.share(data); return; }
-    } catch (e) { if ((e as Error).name === "AbortError") return; }
-    try { await navigator.clipboard.writeText(url); flash("Link copied to your clipboard."); } catch { flash(`Copy this link: ${url}`); }
-  };
+  const openShare = (mode: "deck" | "challenge") => { setShareMode(mode); setShareOpen(true); };
+  const shareText = shareMode === "challenge"
+    ? `Think you had a better ${stats.year}? Make yours, then tap "Make mine and compare" on my deck.`
+    : owner ? `My ${stats.year} in ${theme.name}: ${story.persona.name}. Think you can beat it?` : story.title;
   const saveImage = async () => {
     setBusy(true);
     try { downloadBlob(await renderShareImage(deck), `wrapped-${deck.slug}.png`); flash("Image saved."); }
@@ -203,6 +203,7 @@ export function DeckViewer({ deck }: { deck: Deck }) {
                   {manualPause ? Icon.play : Icon.pause}
                 </button>
               )}
+              <button type="button" className="icon-btn" onClick={() => openShare("deck")} aria-label="Share this wrapped" aria-haspopup="dialog">{Icon.share}</button>
               <button type="button" className="icon-btn" onClick={() => { setGridClosing(false); setGrid(true); }} aria-label="Show all cards" aria-haspopup="dialog">{Icon.grid}</button>
               <button type="button" className="icon-btn" onClick={() => nav("/")} aria-label="Leave the story">{Icon.close}</button>
             </div>
@@ -218,9 +219,9 @@ export function DeckViewer({ deck }: { deck: Deck }) {
                 <SlideActive.Provider value={role === "current"}>
                   {c.kind === "outro" ? (
                     <OutroCard ctx={ctx} card={c} deck={deck} owner={owner} busy={busy} confirmDel={confirmDel} setConfirmDel={setConfirmDel}
-                      onShare={() => share(owner ? `My ${stats.year} in ${theme.name}. Think you can beat it?` : story.title)}
+                      onShare={() => openShare("deck")}
                       onSave={saveImage} onDelete={onDelete}
-                      onChallenge={() => share(`Think you had a better ${stats.year}? Make yours, then tap "Make mine and compare" on my deck.`)}
+                      onChallenge={() => openShare("challenge")}
                       onMake={() => { setCompareWith(owner ? null : deck.slug); nav("/"); }} toast={toast} />
                   ) : (
                     <CardView ctx={ctx} card={c} />
@@ -239,6 +240,10 @@ export function DeckViewer({ deck }: { deck: Deck }) {
       <h1 className="sr-only-live">{deck.story.title}</h1>
       <div className="sr-only-live" aria-live="polite" aria-atomic="true">{announce}</div>
       {paused && !grid && !hidden && manualPause && <p className="sr-only-live" role="status">Paused</p>}
+
+      <ShareSheet open={shareOpen} onClose={() => setShareOpen(false)} url={url} text={shareText} title={story.title} deck={deck}
+        heading={shareMode === "challenge" ? "Challenge a friend" : "Share this wrapped"}
+        preview={{ kicker: `${theme.name} · ${stats.year}`, title: story.title, line: story.persona.name, paper: theme.paper }} />
 
       {grid && <GridOverlay deck={deck} current={i} closing={gridClosing}
         onPick={(k) => { go(k); closeGrid(); }} onClose={closeGrid} onClosed={() => { setGrid(false); setGridClosing(false); }} />}

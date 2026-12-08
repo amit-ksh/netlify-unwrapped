@@ -5,6 +5,7 @@ import { ErrorScreen } from "../components/ErrorScreen";
 import { LoadingScreen } from "../components/LoadingScreen";
 import { Page } from "../components/Shell";
 import { PaperFill, TornSheet } from "../components/Paper";
+import { ShareSheet } from "../components/ShareSheet";
 import { compareDecks, errorMessage, getDeleteKey } from "../lib/api";
 import { MONTH_NAMES } from "../lib/dates";
 import { fmtDec, fmtExtra, fmtInt, fmtMeasure } from "../lib/format";
@@ -45,7 +46,7 @@ export function ComparePage() {
   const [data, setData] = useState<CompareResponse | null>(null);
   const [err, setErr] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
-  const [copied, setCopied] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const load = useCallback(() => {
     setErr(null); setData(null);
@@ -72,9 +73,8 @@ export function ComparePage() {
   const vars = themeVars(da.stats.domain) as CSSProperties;
   const d = (ms: number): CSSProperties => ({ ["--d" as string]: ms });
 
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* ignore */ }
-  };
+  const label = (d: Deck) => d.name || d.story.persona.name;
+  const shareText = `${label(da)} vs ${label(db)} — who had the better ${da.stats.year} in ${t.name}?`;
 
   return (
     <Page>
@@ -155,11 +155,12 @@ export function ComparePage() {
         </TornSheet>
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <button type="button" className="btn btn-primary" onClick={copy}>{copied ? "Link copied" : "Copy link"}</button>
+          <button type="button" className="btn btn-primary" onClick={() => setShareOpen(true)} aria-haspopup="dialog">Share</button>
           <Link to="/" className="btn btn-ghost">Make another</Link>
-          <span role="status" className="sr-only">{copied ? "Link copied to your clipboard" : ""}</span>
         </div>
       </div>
+      <ShareSheet open={shareOpen} onClose={() => setShareOpen(false)} heading="Share this showdown" url={`${location.origin}/c/${a}/${b}`} text={shareText} title={verdict.headline}
+        preview={{ kicker: `Head to head · ${t.name} · ${da.stats.year}`, title: `${label(da)} vs ${label(db)}`, line: verdict.headline, paper: t.paper }} />
     </Page>
   );
 }
