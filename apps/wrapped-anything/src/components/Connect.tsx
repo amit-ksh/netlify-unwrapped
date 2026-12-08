@@ -74,7 +74,7 @@ export function Connect() {
                 onClick={() => { setOpen(open === id ? null : id); setError(null); }}
                 style={{ ["--tag-bg" as string]: p.bg, ["--tag-img" as string]: paperUrl(p.id) }}
               >
-                <span className="tag-shape" aria-hidden="true" />
+                <span className="tag-art" aria-hidden="true"><span className="tag-shape" /></span>
                 <span className="tag-string" aria-hidden="true" />
                 <span className="tag-hole" aria-hidden="true" />
                 <span className="tag-label inline-flex items-center gap-2">{PROVIDERS[id].icon}{PROVIDERS[id].name}</span>

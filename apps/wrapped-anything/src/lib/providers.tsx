@@ -35,4 +35,6 @@ export const PROVIDERS: Record<Provider, ProviderInfo> = {
   },
 };
 
-export const PROVIDER_LIST: Provider[] = ["github", "lastfm", "chess"];
+// Last.fm is hidden: new API keys need a paid Last.fm account. The server connector stays in place
+// (it answers 503 not_configured without LASTFM_API_KEY); add "lastfm" back here to show it.
+export const PROVIDER_LIST: Provider[] = ["github", "chess"];

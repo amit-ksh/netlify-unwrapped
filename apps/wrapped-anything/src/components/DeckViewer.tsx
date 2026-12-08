@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
 import { useNavigate } from "react-router";
 import type { Deck, StoryCard } from "../../shared/api";
 import { deleteDeck, errorMessage, forgetDeleteKey, getDeleteKey } from "../lib/api";
@@ -7,7 +7,7 @@ import { downloadBlob, renderShareImage } from "../lib/shareImage";
 import { useStore } from "../lib/store";
 import { paper, paperUrl, stripShape } from "../lib/paper";
 import { THEMES, themeVars } from "../lib/themes";
-import { CardView, type CardCtx } from "./CardView";
+import { CardView, SlideActive, type CardCtx } from "./CardView";
 import { PaperBand, PaperFill, TornPanel } from "./Paper";
 import { Icon } from "./Shell";
 
@@ -21,8 +21,8 @@ function Unwrap({ id }: { id: ReturnType<typeof paper>["id"] }) {
   const bgStyle = (sh: { paper: string }) => ({ clipPath: `polygon(${sh.paper})`, backgroundColor: p.bg, backgroundImage: paperUrl(id), backgroundSize: "22cqw" });
   return (
     <div className="unwrap" aria-hidden="true">
-      <div className="unwrap-half top"><div className="strip-rim" style={{ clipPath: `polygon(${top.rim})` }} /><div style={bgStyle(top)} /></div>
-      <div className="unwrap-half bottom"><div className="strip-rim" style={{ clipPath: `polygon(${bottom.rim})` }} /><div style={bgStyle(bottom)} /></div>
+      <div className="unwrap-half top"><div className="unwrap-art"><div className="strip-rim" style={{ clipPath: `polygon(${top.rim})` }} /><div style={bgStyle(top)} /></div></div>
+      <div className="unwrap-half bottom"><div className="unwrap-art"><div className="strip-rim" style={{ clipPath: `polygon(${bottom.rim})` }} /><div style={bgStyle(bottom)} /></div></div>
     </div>
   );
 }
@@ -38,9 +38,17 @@ export function DeckViewer({ deck }: { deck: Deck }) {
   const n = story.cards.length;
   const [i, setI] = useState(0);
   const [dir, setDir] = useState<"next" | "prev">("next");
+  // The card that is on its way out (it stays mounted until its exit animation ends) and the neighbours
+  // that are mounted early, paused and hidden, so that turning a card is a class flip and not a mount.
+  const [leave, setLeave] = useState<{ i: number; dir: "next" | "prev" } | null>(null);
+  const [warm, setWarm] = useState<number[]>([]);
+  const iRef = useRef(0);
+  const leaveRef = useRef<{ i: number; dir: "next" | "prev" } | null>(null);
+  const gen = useRef<Record<number, number>>({});
   const [manualPause, setManualPause] = useState(false);
   const [held, setHeld] = useState(false);
   const [grid, setGrid] = useState(false);
+  const [gridClosing, setGridClosing] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [opening, setOpening] = useState(true);
   useEffect(() => {
@@ -52,16 +60,34 @@ export function DeckViewer({ deck }: { deck: Deck }) {
   const card = story.cards[i]!;
   useTitle(story.title);
 
-  const paused = manualPause || held || grid || hidden || opening;
+  const paused = manualPause || held || (grid && !gridClosing) || hidden || opening;
   const go = useCallback((to: number) => {
-    setI((cur) => {
-      const next = Math.max(0, Math.min(n - 1, to));
-      if (next !== cur) setDir(next > cur ? "next" : "prev");
-      return next;
-    });
+    const cur = iRef.current;
+    const nx = Math.max(0, Math.min(n - 1, to));
+    if (nx === cur) return;
+    const d = nx > cur ? "next" : "prev";
+    // Turning back to a card that is still leaving: mount it fresh so its reveal plays again.
+    if (leaveRef.current?.i === nx) gen.current[nx] = (gen.current[nx] ?? 0) + 1;
+    iRef.current = nx;
+    leaveRef.current = { i: cur, dir: d };
+    setDir(d);
+    setLeave(leaveRef.current);
+    setWarm([]);
+    setI(nx);
   }, [n]);
-  const next = useCallback(() => setI((c) => { if (c < n - 1) { setDir("next"); return c + 1; } return c; }), [n]);
-  const prev = useCallback(() => setI((c) => { if (c > 0) { setDir("prev"); return c - 1; } return c; }), []);
+  const next = useCallback(() => go(iRef.current + 1), [go]);
+  const prev = useCallback(() => go(iRef.current - 1), [go]);
+  const closeGrid = useCallback(() => setGridClosing(true), []);
+  const toggleGrid = useCallback(() => { if (grid) setGridClosing(true); else setGrid(true); }, [grid]);
+
+  // Mount the next card once this one has finished its entrance (so the work never lands mid-animation) (and the previous one later still), during idle time.
+  useEffect(() => {
+    if (opening) return;
+    const idle = (f: () => void) => { const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }; if (w.requestIdleCallback) w.requestIdleCallback(f, { timeout: 1500 }); else setTimeout(f, 1); };
+    const t1 = setTimeout(() => idle(() => { if (i + 1 < n) startTransition(() => setWarm((w) => (w.includes(i + 1) ? w : [...w, i + 1]))); }), 1900);
+    const t2 = setTimeout(() => idle(() => { if (i > 0) startTransition(() => setWarm((w) => (w.includes(i - 1) ? w : [...w, i - 1]))); }), 3500);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [i, opening, n]);
 
   // Keyboard
   useEffect(() => {
@@ -69,7 +95,7 @@ export function DeckViewer({ deck }: { deck: Deck }) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       const typing = !!t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
-      if (e.key === "Escape") { setGrid((g) => !g); return; }
+      if (e.key === "Escape") { toggleGrid(); return; }
       if (grid || typing) return;
       if (e.key === "ArrowRight") { e.preventDefault(); next(); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); prev(); }
@@ -79,7 +105,7 @@ export function DeckViewer({ deck }: { deck: Deck }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [grid, next, prev, go, n]);
+  }, [grid, next, prev, go, n, toggleGrid]);
 
   useEffect(() => {
     const on = () => setHidden(document.hidden);
@@ -148,6 +174,7 @@ export function DeckViewer({ deck }: { deck: Deck }) {
 
   const ctx: CardCtx = { stats, story, name: deck.name };
   const vars = themeVars(stats.domain) as CSSProperties;
+  const slideList = [...new Set([i, ...(leave ? [leave.i] : []), ...warm])].sort((a, b) => a - b);
   const announce = `Card ${i + 1} of ${n}. ${card.headline}. ${card.body}`;
 
   return (
@@ -176,22 +203,32 @@ export function DeckViewer({ deck }: { deck: Deck }) {
                   {manualPause ? Icon.play : Icon.pause}
                 </button>
               )}
-              <button type="button" className="icon-btn" onClick={() => setGrid(true)} aria-label="Show all cards" aria-haspopup="dialog">{Icon.grid}</button>
+              <button type="button" className="icon-btn" onClick={() => { setGridClosing(false); setGrid(true); }} aria-label="Show all cards" aria-haspopup="dialog">{Icon.grid}</button>
               <button type="button" className="icon-btn" onClick={() => nav("/")} aria-label="Leave the story">{Icon.close}</button>
             </div>
           </div>
 
-          <div key={i} className={`slide ${card.kind === "outro" ? "scroll" : ""}`} data-dir={dir} data-kind={card.kind}>
-            {card.kind === "outro" ? (
-              <OutroCard ctx={ctx} card={card} deck={deck} owner={owner} busy={busy} confirmDel={confirmDel} setConfirmDel={setConfirmDel}
-                onShare={() => share(owner ? `My ${stats.year} in ${theme.name}. Think you can beat it?` : story.title)}
-                onSave={saveImage} onDelete={onDelete}
-                onChallenge={() => share(`Think you had a better ${stats.year}? Make yours, then tap "Make mine and compare" on my deck.`)}
-                onMake={() => { setCompareWith(owner ? null : deck.slug); nav("/"); }} toast={toast} />
-            ) : (
-              <CardView ctx={ctx} card={card} />
-            )}
-          </div>
+          {slideList.map((k) => {
+            const role = k === i ? "current" : leave?.i === k ? "leaving" : "idle";
+            const c = story.cards[k]!;
+            return (
+              <div key={`${k}.${gen.current[k] ?? 0}`} className={`slide ${c.kind === "outro" ? "scroll" : ""}`} data-state={role}
+                data-dir={role === "leaving" ? leave!.dir : dir} data-kind={c.kind} aria-hidden={role === "current" ? undefined : true} inert={role !== "current"}
+                onAnimationEnd={role === "leaving" ? (e) => { if (e.target === e.currentTarget) { leaveRef.current = null; setLeave(null); } } : undefined}>
+                <SlideActive.Provider value={role === "current"}>
+                  {c.kind === "outro" ? (
+                    <OutroCard ctx={ctx} card={c} deck={deck} owner={owner} busy={busy} confirmDel={confirmDel} setConfirmDel={setConfirmDel}
+                      onShare={() => share(owner ? `My ${stats.year} in ${theme.name}. Think you can beat it?` : story.title)}
+                      onSave={saveImage} onDelete={onDelete}
+                      onChallenge={() => share(`Think you had a better ${stats.year}? Make yours, then tap "Make mine and compare" on my deck.`)}
+                      onMake={() => { setCompareWith(owner ? null : deck.slug); nav("/"); }} toast={toast} />
+                  ) : (
+                    <CardView ctx={ctx} card={c} />
+                  )}
+                </SlideActive.Provider>
+              </div>
+            );
+          })}
 
           <Unwrap id={theme.paper} />
         </div>
@@ -203,17 +240,20 @@ export function DeckViewer({ deck }: { deck: Deck }) {
       <div className="sr-only-live" aria-live="polite" aria-atomic="true">{announce}</div>
       {paused && !grid && !hidden && manualPause && <p className="sr-only-live" role="status">Paused</p>}
 
-      {grid && <GridOverlay deck={deck} current={i} onPick={(k) => { go(k); setGrid(false); }} onClose={() => setGrid(false)} />}
+      {grid && <GridOverlay deck={deck} current={i} closing={gridClosing}
+        onPick={(k) => { go(k); closeGrid(); }} onClose={closeGrid} onClosed={() => { setGrid(false); setGridClosing(false); }} />}
     </div>
   );
 }
 
-function GridOverlay({ deck, current, onPick, onClose }: { deck: Deck; current: number; onPick: (i: number) => void; onClose: () => void }) {
+function GridOverlay({ deck, current, closing, onPick, onClose, onClosed }: { deck: Deck; current: number; closing: boolean; onPick: (i: number) => void; onClose: () => void; onClosed: () => void }) {
   const p = paper(THEMES[deck.stats.domain].paper);
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => { first.current?.focus(); }, []);
   return (
-    <div className="grid-overlay" role="dialog" aria-modal="true" aria-label="All cards" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="grid-overlay" role="dialog" aria-modal="true" aria-label="All cards" data-closing={closing}
+      onAnimationEnd={(e) => { if (closing && e.target === e.currentTarget) onClosed(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="mx-auto max-w-5xl">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-2xl font-light">{deck.story.title}</h2>

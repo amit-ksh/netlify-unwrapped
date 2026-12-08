@@ -1,13 +1,16 @@
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import type { DeckStats, Story, StoryCard } from "../../shared/api";
 import { MONTH_NAMES, WEEKDAY_NAMES, dayNumOfIso } from "../lib/dates";
 import { fmtDec, fmtInt, fmtIso, fmtMeasure, monthInitial } from "../lib/format";
-import { useCountUp, useReducedMotion } from "../lib/hooks";
+import { useReducedMotion } from "../lib/hooks";
 import { formatNumberView, resolveNumber } from "../lib/refs";
 import { THEMES } from "../lib/themes";
 
 const d = (ms: number): CSSProperties => ({ ["--d" as string]: ms });
 const lang = (n: number) => (n === 1 ? "" : "s");
+
+/** False while a card waits, mounted but hidden, for its turn. Count-ups start when it turns true. */
+export const SlideActive = createContext(true);
 
 export interface CardCtx {
   stats: DeckStats;
@@ -27,13 +30,33 @@ function Body({ children, delay = 400 }: { children: ReactNode; delay?: number }
   return <p className="p-card reveal" style={d(delay)}>{children}</p>;
 }
 
-/** Big number that counts up. The animated text is hidden from assistive tech; the final value is read instead. */
+/** Big number that counts up. The animated text is hidden from assistive tech; the final value is read instead.
+ *  The count writes straight to one text node (no React render per frame), over a hidden copy of the final
+ *  value so the box never changes size while it counts. */
 export function CountUp({ view, delay = 200, maxSize = 46 }: { view: ReturnType<typeof resolveNumber>; delay?: number; maxSize?: number }) {
   const reduced = useReducedMotion();
+  const active = useContext(SlideActive);
   const target = view.value ?? 0;
-  const n = useCountUp(target, view.value !== null, reduced, 1500);
   const final = formatNumberView(view, target);
-  const shown = view.value === null ? final : formatNumberView(view, view.decimals > 0 ? Math.round(n * 10 ** view.decimals) / 10 ** view.decimals : Math.round(n));
+  const live = useRef<HTMLSpanElement>(null);
+  const counting = view.value !== null;
+  useLayoutEffect(() => {
+    const el = live.current;
+    if (!el || !counting) return;
+    const at = (n: number) => formatNumberView(view, view.decimals > 0 ? Math.round(n * 10 ** view.decimals) / 10 ** view.decimals : Math.round(n));
+    if (reduced) { el.textContent = final; return; }
+    el.textContent = at(0);
+    if (!active) return;
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - t0) / 1500);
+      el.textContent = at(p === 1 ? target : target * (1 - Math.pow(2, -10 * p)) * (1 / (1 - Math.pow(2, -10))));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [view, target, final, reduced, active, counting]);
   const len = final.length;
   let size: number;
   if (view.value === null) size = len <= 5 ? 26 : len <= 8 ? 19 : len <= 12 ? 13 : 9.5;
@@ -43,7 +66,11 @@ export function CountUp({ view, delay = 200, maxSize = 46 }: { view: ReturnType<
     <div className="reveal" style={d(delay)}>
       {/* Height cap too: the 9:16 desktop/tablet card is shorter relative to its width than a phone screen. */}
       <div className="big-num" style={{ fontSize: `min(${size}cqw, ${(size * 0.42).toFixed(1)}cqh)`, ...(view.value === null ? { lineHeight: 1, letterSpacing: "-.03em", textWrap: "balance" } : {}) }}>
-        <span aria-hidden="true">{shown}</span>
+        {counting ? (
+          <span className="num-stack" aria-hidden="true"><span className="num-sizer">{final}</span><span className="num-live" ref={live} /></span>
+        ) : (
+          <span aria-hidden="true">{final}</span>
+        )}
         <span className="sr-only">{final}</span>
       </div>
     </div>
@@ -317,9 +344,13 @@ export function Badge({ name, size = "70cqw" }: { name: string; size?: string })
         </defs>
         <path d="M70 150L52 226l24-13 14 18 14-70z" fill="#b3262e" />
         <path d="M130 150l18 76-24-13-14 18-14-70z" fill="#971f27" />
-        <g className="badge-spin" style={{ transformOrigin: "100px 100px" }}>
+      </svg>
+      <div className="badge-spin" aria-hidden="true">
+        <svg viewBox="0 0 200 200" className="block h-full w-full">
           <polygon points={pts} fill="url(#seal-a)" stroke="#8a5a10" strokeWidth=".8" strokeLinejoin="round" />
-        </g>
+        </svg>
+      </div>
+      <svg viewBox="0 0 200 232" className="absolute inset-0 h-full w-full" aria-hidden="true">
         <circle cx="100" cy="100" r="80" fill="url(#seal-a)" stroke="#8a5a10" strokeWidth=".8" />
         <circle cx="100" cy="100" r="72" fill="url(#seal-b)" stroke="#9c6b1a" strokeWidth="1.2" />
         <circle cx="100" cy="100" r="66" fill="none" stroke="#8a5a10" strokeWidth="1" strokeDasharray="1.5 3.5" strokeLinecap="round" />

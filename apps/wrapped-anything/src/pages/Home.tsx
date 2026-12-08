@@ -122,7 +122,7 @@ export function Home() {
               <li key={s.file}>
                 <button type="button" className="tag" onClick={() => onSample(s.file)} disabled={!!busy} aria-label={`Try the ${s.label} sample`}
                   style={{ ["--tag-bg" as string]: p.bg, ["--tag-img" as string]: paperUrl(p.id) }}>
-                  <span className="tag-shape" aria-hidden="true" />
+                  <span className="tag-art" aria-hidden="true"><span className="tag-shape" /></span>
                   <span className="tag-string" aria-hidden="true" />
                   <span className="tag-hole" aria-hidden="true" />
                   <span className="tag-label">{s.label}</span>
