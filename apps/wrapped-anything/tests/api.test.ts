@@ -546,3 +546,11 @@ describe("shorten", () => {
     expect(shorten("Short.", 30)).toBe("Short.");
   });
 });
+
+describe("shorten keeps initials", () => {
+  test("does not end a line at an initial", async () => {
+    const { shorten } = await import("../server/ai.ts");
+    const line = "Rohan and Asha are tied on shared favourites. Both read Ursula K. Le Guin all year and rated her books the highest of anything they finished this year.";
+    expect(shorten(line, 80)).toBe("Rohan and Asha are tied on shared favourites.");
+  });
+});

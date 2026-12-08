@@ -131,7 +131,13 @@ export async function callTool<S extends z.ZodType>(opts: ToolCall<S>): Promise<
 export function shorten(text: string, max: number): string {
   if (text.length <= max) return text;
   const head = text.slice(0, max);
-  const end = Math.max(head.lastIndexOf(". "), head.lastIndexOf("! "), head.lastIndexOf("? "));
+  // Last real sentence end: punctuation + space, but not an initial like "Ursula K. Le Guin".
+  let end = -1;
+  for (const m of head.matchAll(/[.!?](?= )/g)) {
+    const i = m.index ?? -1;
+    const initial = m[0] === "." && /(^|[\s(])[A-Z]$/.test(head.slice(Math.max(0, i - 2), i));
+    if (!initial) end = i;
+  }
   if (end >= 20) return head.slice(0, end + 1);
   if (/[.!?]$/.test(head)) return head;
   const space = head.lastIndexOf(" ", max - 2);
