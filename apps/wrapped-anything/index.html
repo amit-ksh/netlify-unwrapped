@@ -67,12 +67,17 @@
           if (state) d.setAttribute("data-veil", state);
           setTimeout(function () { d.setAttribute("data-veil", "done"); }, 900);
         }
+        // HOLD: how long the wrapped paper stays on screen (after the app is ready) before it tears open.
+        var HOLD = 900;
         window.__veilGo = function () {
           if (started || done) return; started = true;
-          d.setAttribute("data-veil", "go");
-          var b = document.querySelector("#veil .vb");
-          if (b) b.addEventListener("animationend", function () { end(); });
-          setTimeout(function () { end(); }, 2600);
+          setTimeout(function () {
+            if (done) return;
+            d.setAttribute("data-veil", "go");
+            var b = document.querySelector("#veil .vb");
+            if (b) b.addEventListener("animationend", function () { end(); });
+            setTimeout(function () { end(); }, 2600);
+          }, HOLD);
         };
         ["pointerdown", "keydown", "touchstart", "wheel"].forEach(function (t) { addEventListener(t, function () { end("skip"); }, { capture: true, passive: true }); });
         setTimeout(window.__veilGo, 4500);
