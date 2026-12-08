@@ -8,26 +8,31 @@
   "scripts": {
     "dev": "node scripts/embed-shell.mjs --if-missing && netlify dev",
     "build": "vite build && node scripts/embed-shell.mjs",
+    "test": "node scripts/embed-shell.mjs --if-missing && vitest run --pool=threads --config tests/vitest.config.ts",
     "typecheck": "node scripts/embed-shell.mjs --if-missing && tsc -p . && tsc -p netlify/server"
   },
   "dependencies": {
     "@netlify/database": "2.0.4",
     "@netlify/server": "0.1.6",
     "hono": "4.13.23",
+    "papaparse": "^5.7.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-router": "^8.5.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@netlify/database-dev": "1.0.2",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.11",
+    "@types/papaparse": "^5.5.2",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@unwrapped/tsconfig": "workspace:*",
     "@vitejs/plugin-react": "6.3.1",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
-    "vite": "8.4.1"
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
   }
 }
