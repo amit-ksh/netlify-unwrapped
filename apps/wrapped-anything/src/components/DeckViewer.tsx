@@ -5,17 +5,27 @@ import { deleteDeck, errorMessage, forgetDeleteKey, getDeleteKey } from "../lib/
 import { useReducedMotion, useTitle } from "../lib/hooks";
 import { downloadBlob, renderShareImage } from "../lib/shareImage";
 import { useStore } from "../lib/store";
+import { paper, paperUrl, stripShape } from "../lib/paper";
 import { THEMES, themeVars } from "../lib/themes";
 import { CardView, type CardCtx } from "./CardView";
+import { PaperBand, PaperFill, TornPanel } from "./Paper";
 import { Icon } from "./Shell";
 
 const DUR: Record<StoryCard["kind"], number> = { intro: 5000, number: 6000, top: 7500, months: 7000, rhythm: 7500, streak: 7000, highlight: 6500, persona: 7000, outro: 6000 };
-const ANGLES = [160, 205, 135, 185, 150, 215];
-const BLOBS = [
-  [[-25, -18, 80, "accent"], [40, 62, 90, "pop"]],
-  [[48, -22, 85, "pop"], [-30, 70, 80, "accent"]],
-  [[-20, 30, 90, "accent"], [55, 78, 70, "pop"]],
-] as const;
+
+/** The sheet tears in two across the middle and the halves slide away, revealing the first card. */
+function Unwrap({ id }: { id: ReturnType<typeof paper>["id"] }) {
+  const p = paper(id);
+  const top = useMemo(() => stripShape(41, "bottom", false, 12, 6), []);
+  const bottom = useMemo(() => stripShape(57, "top", false, 12, 6), []);
+  const bgStyle = (sh: { paper: string }) => ({ clipPath: `polygon(${sh.paper})`, backgroundColor: p.bg, backgroundImage: paperUrl(id), backgroundSize: "22cqw" });
+  return (
+    <div className="unwrap" aria-hidden="true">
+      <div className="unwrap-half top"><div className="strip-rim" style={{ clipPath: `polygon(${top.rim})` }} /><div style={bgStyle(top)} /></div>
+      <div className="unwrap-half bottom"><div className="strip-rim" style={{ clipPath: `polygon(${bottom.rim})` }} /><div style={bgStyle(bottom)} /></div>
+    </div>
+  );
+}
 
 const isInteractive = (t: EventTarget | null) => t instanceof Element && !!t.closest("button, a, input, select, textarea, summary, [data-nonav]");
 
@@ -32,12 +42,17 @@ export function DeckViewer({ deck }: { deck: Deck }) {
   const [held, setHeld] = useState(false);
   const [grid, setGrid] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const [opening, setOpening] = useState(true);
+  useEffect(() => {
+    const id = setTimeout(() => setOpening(false), reduced ? 420 : 1100);
+    return () => clearTimeout(id);
+  }, [reduced]);
   const deleteKey = useMemo(() => getDeleteKey(deck.slug), [deck.slug]);
   const owner = deleteKey !== null;
   const card = story.cards[i]!;
   useTitle(story.title);
 
-  const paused = manualPause || held || grid || hidden;
+  const paused = manualPause || held || grid || hidden || opening;
   const go = useCallback((to: number) => {
     setI((cur) => {
       const next = Math.max(0, Math.min(n - 1, to));
@@ -132,21 +147,17 @@ export function DeckViewer({ deck }: { deck: Deck }) {
   };
 
   const ctx: CardCtx = { stats, story, name: deck.name };
-  const bl = BLOBS[i % BLOBS.length]!;
   const vars = themeVars(stats.domain) as CSSProperties;
   const announce = `Card ${i + 1} of ${n}. ${card.headline}. ${card.body}`;
 
   return (
     <div className="deck-wrap" style={vars}>
-      <div className="deck-backdrop" aria-hidden="true" />
+      <div className="deck-backdrop" aria-hidden="true"><PaperBand side="top" /><PaperBand side="bottom" /></div>
       <div className="deck-frame">
-        <div className="deck-card" style={{ ["--ang" as string]: `${ANGLES[i % ANGLES.length]}deg` }} role="region" aria-roledescription="story" aria-label={story.title}
+        <div className="deck-card" data-opening={opening} role="region" aria-roledescription="story" aria-label={story.title}
           onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={onCancel} onPointerLeave={() => { if (ptr.current?.hold) finish(); }}>
-          <div className="deck-bg" aria-hidden="true" />
-          {bl.map(([x, y, s, c], k) => (
-            <div key={`${i}-${k}`} className="deck-blob" aria-hidden="true" style={{ left: `${x}%`, top: `${y}%`, width: `${s}%`, aspectRatio: "1", background: `radial-gradient(circle, ${c === "accent" ? theme.accent : theme.pop}55, transparent 68%)`, animationDelay: `${k * -5}s` }} />
-          ))}
-          <div className="deck-grain" aria-hidden="true" />
+          <PaperFill id={theme.paper} tile={22} />
+          <TornPanel seed={4 + (stats.domain.length % 3)} />
 
           <div className="deck-progress" aria-hidden="true" data-nonav>
             {story.cards.map((c, k) => (
@@ -158,7 +169,7 @@ export function DeckViewer({ deck }: { deck: Deck }) {
             ))}
           </div>
           <div className="deck-head" data-nonav>
-            <span className="deck-brand">Wrapped Anything</span>
+            <span className="deck-brand">wrapped anything</span>
             <div className="flex items-center gap-[2cqw]">
               {autoplay && (
                 <button type="button" className="icon-btn" onClick={() => setManualPause((p) => !p)} aria-label={manualPause ? "Resume the story" : "Pause the story"} aria-pressed={manualPause}>
@@ -182,9 +193,10 @@ export function DeckViewer({ deck }: { deck: Deck }) {
             )}
           </div>
 
-          <button type="button" className="nav-edge prev sr-only-focusable" onClick={prev} disabled={i === 0} aria-label="Previous card">{Icon.left}</button>
-          <button type="button" className="nav-edge next sr-only-focusable" onClick={next} disabled={i === n - 1} aria-label="Next card">{Icon.right}</button>
+          <Unwrap id={theme.paper} />
         </div>
+        <button type="button" className="nav-edge prev" onClick={prev} disabled={i === 0} aria-label="Previous card">{Icon.left}</button>
+        <button type="button" className="nav-edge next" onClick={next} disabled={i === n - 1} aria-label="Next card">{Icon.right}</button>
       </div>
 
       <h1 className="sr-only-live">{deck.story.title}</h1>
@@ -197,23 +209,25 @@ export function DeckViewer({ deck }: { deck: Deck }) {
 }
 
 function GridOverlay({ deck, current, onPick, onClose }: { deck: Deck; current: number; onPick: (i: number) => void; onClose: () => void }) {
-  const t = THEMES[deck.stats.domain];
+  const p = paper(THEMES[deck.stats.domain].paper);
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => { first.current?.focus(); }, []);
   return (
     <div className="grid-overlay" role="dialog" aria-modal="true" aria-label="All cards" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="mx-auto max-w-5xl">
-        <div className="mb-5 flex items-center justify-between">
-          <h2 className="font-display text-2xl font-extrabold">{deck.story.title}</h2>
-          <button ref={first} type="button" className="btn btn-ghost" onClick={onClose}>Back to the story <span className="text-xs opacity-75">Esc</span></button>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-2xl font-light">{deck.story.title}</h2>
+          <button ref={first} type="button" className="btn btn-ghost" onClick={onClose}>Back <span className="text-xs opacity-80">Esc</span></button>
         </div>
         <ol className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
           {deck.story.cards.map((c, k) => (
             <li key={k}>
               <button type="button" className="tile w-full" aria-current={k === current} onClick={() => onPick(k)}
-                style={{ background: `linear-gradient(${ANGLES[k % ANGLES.length]}deg, ${t.a}, ${t.b} 55%, ${t.c})` }}>
-                <span className="text-[10px] font-bold uppercase tracking-[.14em]" style={{ color: t.accent }}>{k + 1} · {c.kind}</span>
-                <span className="font-display text-[clamp(.8rem,2.4vw,1.05rem)] font-extrabold leading-tight [overflow-wrap:anywhere]" style={{ display: "-webkit-box", WebkitLineClamp: 5, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{c.headline}</span>
+                style={{ backgroundColor: p.bg, backgroundImage: paperUrl(p.id), backgroundSize: `${p.tile * 0.7}px` }}>
+                <span className="tile-label">
+                  <span className="text-[10px] font-medium uppercase tracking-[.16em] text-[color:var(--gold-ink)]">{k + 1} · {c.kind}</span>
+                  <span className="font-display text-[clamp(.8rem,2.4vw,1rem)] font-medium leading-tight [overflow-wrap:anywhere]" style={{ display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{c.headline}</span>
+                </span>
               </button>
             </li>
           ))}
@@ -232,10 +246,11 @@ function OutroCard({ ctx, card, deck, owner, busy, confirmDel, setConfirmDel, on
   return (
     <>
       <p className="kicker reveal" style={d(0)}>{THEMES[stats.domain].name} · {stats.year} · the end</p>
-      <h2 className="h-card reveal mt-[4cqw]" style={{ ...d(120), fontSize: "max(26px, 9cqw)" }}>{card.headline}</h2>
-      <p className="p-card reveal mt-[4.5cqw]" style={d(250)}>{card.body}</p>
+      <h2 className="h-card reveal mt-[4cqw]" style={{ ...d(120), fontSize: "max(26px, 8.6cqw)" }}>{card.headline}</h2>
+      <hr className="rule reveal mt-[4cqw]" style={d(200)} />
+      <p className="p-card reveal mt-[4cqw]" style={d(250)}>{card.body}</p>
       <div className="reveal mt-[6cqw] flex flex-col gap-[2.6cqw]" style={d(400)} data-nonav>
-        <button type="button" className="outro-btn primary" onClick={onShare}>Share this deck</button>
+        <button type="button" className="outro-btn primary" onClick={onShare}>Share</button>
         <button type="button" className="outro-btn" onClick={onSave} disabled={busy}>Save as image</button>
         {owner ? (
           <button type="button" className="outro-btn" onClick={onChallenge}>Compare with a friend</button>
@@ -249,15 +264,10 @@ function OutroCard({ ctx, card, deck, owner, busy, confirmDel, setConfirmDel, on
         )}
       </div>
       {owner && (
-        <p className="reveal mt-[3cqw] text-[max(12px,3.5cqw)] opacity-90" style={d(550)}>
-          To compare, send your link to a friend. They tap “Make mine and compare”, and you both get the duel.
-        </p>
-      )}
-      {owner && (
         <div className="reveal mt-[5cqw]" style={d(650)} data-nonav>
           {confirmDel ? (
-            <div role="alertdialog" aria-label="Confirm delete" className="rounded-[4cqw] border border-white/40 bg-black/30 p-[4cqw]">
-              <p className="p-card">Delete this deck for good? The link will stop working.</p>
+            <div role="alertdialog" aria-label="Confirm delete" className="rounded-[3cqw] border-[1.5px] border-[color:var(--red)] bg-[#fbe9e7] p-[4cqw]">
+              <p className="p-card text-[color:var(--ink)]">Delete this deck for good?</p>
               <div className="mt-[3cqw] flex gap-[2.4cqw]">
                 <button type="button" className="outro-btn danger" onClick={onDelete} disabled={busy}>{busy ? "Deleting…" : "Yes, delete"}</button>
                 <button type="button" className="outro-btn" onClick={() => setConfirmDel(false)}>Keep it</button>
@@ -268,7 +278,7 @@ function OutroCard({ ctx, card, deck, owner, busy, confirmDel, setConfirmDel, on
           )}
         </div>
       )}
-      <p role="status" className="mt-[3cqw] min-h-[6cqw] text-[max(13px,3.8cqw)] font-semibold">{toast}</p>
+      <p role="status" className="mt-[3cqw] min-h-[6cqw] text-[max(13px,3.8cqw)] font-medium text-[color:var(--ink)]">{toast}</p>
       <p className="sr-only">{deck.name ? `${deck.name}'s deck` : "Deck"} at /w/{deck.slug}</p>
     </>
   );

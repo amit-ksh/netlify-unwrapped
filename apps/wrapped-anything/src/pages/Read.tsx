@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { DOMAINS, type ColumnMapping, type Domain } from "../../shared/api";
 import { Icon, Page } from "../components/Shell";
+import { TornSheet } from "../components/Paper";
 import { MakingScreen } from "../components/MakingScreen";
 import { ApiClientError, createDeck, errorMessage, mapColumns, saveDeleteKey } from "../lib/api";
 import { dayKey } from "../lib/dates";
@@ -35,12 +36,12 @@ function ColSelect({ id, label, value, headers, optional, onChange, hint }: {
 }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">{label}</label>
+      <label htmlFor={id} className="label">{label}</label>
       <select id={id} className="field" value={value && headers.includes(value) ? value : ""} onChange={(e) => onChange(e.target.value || undefined)}>
         {optional ? <option value="">(none)</option> : !value || !headers.includes(value) ? <option value="">Pick a column</option> : null}
         {headers.map((h) => <option key={h} value={h}>{h}</option>)}
       </select>
-      {hint && <p className="mt-1 text-xs text-[color:var(--color-muted)]">{hint}</p>}
+      {hint && <p className="mt-1 text-xs muted">{hint}</p>}
     </div>
   );
 }
@@ -120,172 +121,172 @@ function ReadInner({ detected }: { detected: Detected }) {
   return (
     <Page narrow>
       <div className="reveal">
-        <Link to="/" className="inline-flex min-h-11 items-center text-sm font-semibold text-[color:var(--color-muted)] underline-offset-4 hover:text-white hover:underline">&larr; Choose a different file</Link>
-        <h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Here is what I found</h1>
+        <Link to="/" className="link inline-flex min-h-11 items-center text-sm">&larr; Choose a different file</Link>
+        <h1 className="mt-2 font-display text-[2.1rem] font-light leading-tight sm:text-5xl">Your file, <span className="foil-flat font-normal">read</span></h1>
       </div>
 
       {compareWith && (
-        <p className="reveal mt-5 rounded-2xl border border-[#7df3ff]/40 bg-[#7df3ff]/10 px-4 py-3 text-sm" role="status">
-          After this you will land on the comparison with your friend&apos;s deck.
-        </p>
+        <p className="reveal notice notice-note mt-4" role="status">You will land on the comparison with your friend&apos;s deck.</p>
       )}
 
-      <section className="glass reveal mt-6 rounded-3xl p-5 sm:p-7" style={{ ["--d" as string]: 80 }} aria-live="polite">
-        {phase === "loading" ? (
-          <div className="flex items-center gap-4" role="status">
-            <span className="h-9 w-9 shrink-0 rounded-full border-4 border-white/20 border-t-[#ffd166]" style={{ animation: "spin 0.9s linear infinite" }} aria-hidden="true" />
-            <div>
-              <p className="font-display text-xl font-bold">Reading your columns…</p>
-              <p className="text-sm text-[color:var(--color-muted)]">An AI looks at the header row and five sample rows. Nothing else.</p>
+      <TornSheet className="reveal mt-7" style={{ ["--d" as string]: 80 }} seed={13} aria-live="polite">
+        <div className="px-5 pb-6 pt-3 sm:px-8">
+          {phase === "loading" ? (
+            <div className="flex items-center gap-4" role="status">
+              <span className="h-9 w-9 shrink-0 rounded-full border-4 border-[#e4dccb] border-t-[#b8862b]" style={{ animation: "spin 0.9s linear infinite" }} aria-hidden="true" />
+              <p className="font-display text-xl">Reading your columns…</p>
             </div>
-          </div>
-        ) : parsed ? (
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl text-[#12082e]" style={{ background: `linear-gradient(135deg, ${theme.accent}, ${theme.pop})` }}>{Icon.check}</span>
-            <div className="min-w-0 flex-1">
-              <p className="font-display text-2xl font-extrabold leading-tight">
-                {detected.kind === "parsed" ? parsed.formatLabel : "Read by AI"}
-              </p>
-              {detected.kind !== "parsed" && mapping?.note && (
-                <p className="mt-1 text-sm text-[color:var(--color-muted)]">{mapping.note}</p>
-              )}
-              <p className="truncate text-sm text-[color:var(--color-muted)]">{detected.fileName}</p>
+          ) : parsed ? (
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+              <span className="grid h-12 w-12 place-items-center rounded-full text-white" style={{ background: theme.accent }}>{Icon.check}</span>
+              <div className="min-w-0 flex-1">
+                <p className="font-display text-2xl font-normal leading-tight">
+                  {detected.kind === "parsed" ? parsed.formatLabel : "Read by AI"}
+                </p>
+                {detected.kind !== "parsed" && mapping?.note && (
+                  <p className="mt-1 text-sm muted">{mapping.note}</p>
+                )}
+                <p className="truncate text-sm muted">{detected.fileName}</p>
+              </div>
+              <div className="basis-full sm:basis-auto sm:text-right">
+                <p className="big-num text-5xl">{fmtInt(parsed.rows.length)}</p>
+                <p className="text-sm muted">{parsed.rows.length === 1 ? parsed.unit.singular : parsed.unit.plural} found</p>
+              </div>
             </div>
-            <div className="basis-full sm:basis-auto sm:text-right">
-              <p className="font-display text-4xl font-extrabold leading-none" style={{ color: theme.accent }}>{fmtInt(parsed.rows.length)}</p>
-              <p className="text-sm text-[color:var(--color-muted)]">{parsed.rows.length === 1 ? parsed.unit.singular : parsed.unit.plural} found</p>
-            </div>
-          </div>
-        ) : (
-          <p>I could not make sense of this file.</p>
-        )}
-        {parsed && parsed.skipped > 0 && phase !== "loading" && (
-          <p className="mt-3 text-sm text-[color:var(--color-muted)]">{fmtInt(parsed.skipped)} {parsed.skipped === 1 ? "row was" : "rows were"} left out ({detected.kind === "parsed" && parsed.source === "goodreads" ? "not on your read shelf or missing a date" : detected.kind === "parsed" && parsed.source === "spotify" ? "plays under 30 seconds" : "no usable date or amount"}).</p>
-        )}
-        {phase === "guess" && (
-          <p className="mt-3 rounded-xl bg-amber-300/15 px-3 py-2 text-sm text-amber-100">The AI helper is unavailable right now, so this is a best guess from the column names. Please check the columns below.</p>
-        )}
-      </section>
+          ) : (
+            <p>I could not make sense of this file.</p>
+          )}
+          {parsed && parsed.skipped > 0 && phase !== "loading" && (
+            <p className="mt-3 text-sm muted">{fmtInt(parsed.skipped)} {parsed.skipped === 1 ? "row was" : "rows were"} left out ({detected.kind === "parsed" && parsed.source === "goodreads" ? "not on your read shelf or missing a date" : detected.kind === "parsed" && parsed.source === "spotify" ? "plays under 30 seconds" : "no usable date or amount"}).</p>
+          )}
+          {phase === "guess" && (
+            <p className="notice notice-note mt-3">Best guess from the column names. Please check the columns below.</p>
+          )}
+        </div>
+      </TornSheet>
 
       {table && mapping && phase !== "loading" && (
-        <section className="glass reveal mt-5 rounded-3xl p-5 sm:p-7" style={{ ["--d" as string]: 140 }} aria-labelledby="map-h">
-          <h2 id="map-h" className="font-display text-2xl font-extrabold">Is this how I should read it?</h2>
-          <p className="mt-1 text-sm text-[color:var(--color-muted)]">{phase === "ai" ? "The AI picked these columns. Change any that look wrong." : "Pick the right columns."}</p>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <ColSelect id="m-date" label="Date column" value={mapping.date} headers={headers} onChange={(v) => v && upd({ date: v })} />
-            <div>
-              <label htmlFor="m-fmt" className="mb-1.5 block text-sm font-semibold">Date format</label>
-              <select id="m-fmt" className="field" value={mapping.dateFormat} onChange={(e) => upd({ dateFormat: e.target.value as ColumnMapping["dateFormat"] })}>
-                {DATE_FORMATS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </select>
-            </div>
-            <ColSelect id="m-label" label="Name of each row" value={mapping.label} headers={headers} onChange={(v) => v && upd({ label: v })} hint="A title, merchant, track or subject." />
-            <ColSelect id="m-group" label="Group by (for the top list)" value={mapping.group} headers={headers} optional onChange={(v) => upd({ group: v })} />
-            <ColSelect id="m-amt" label="Amount or quantity" value={mapping.measure?.column} headers={headers} optional
-              onChange={(v) => upd({ measure: v ? { column: v, name: mapping.measure?.name ?? (mapping.domain === "spending" ? "spent" : "total"), unitLabel: mapping.measure?.unitLabel ?? "" } : undefined })} />
-            {mapping.measure && (
+        <TornSheet as="section" className="reveal mt-6" style={{ ["--d" as string]: 140 }} seed={21} aria-labelledby="map-h">
+          <div className="px-5 pb-7 pt-3 sm:px-8">
+            <h2 id="map-h" className="font-display text-2xl font-normal">Columns</h2>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <ColSelect id="m-date" label="Date column" value={mapping.date} headers={headers} onChange={(v) => v && upd({ date: v })} />
               <div>
-                <label htmlFor="m-sign" className="mb-1.5 block text-sm font-semibold">How are amounts stored?</label>
-                <select id="m-sign" className="field" value={mapping.amountSign ?? "abs"} onChange={(e) => upd({ amountSign: e.target.value as ColumnMapping["amountSign"] })}>
-                  <option value="positive">Spending is a positive number</option>
-                  <option value="negative">Spending is a negative number</option>
-                  <option value="abs">Ignore the sign</option>
+                <label htmlFor="m-fmt" className="label">Date format</label>
+                <select id="m-fmt" className="field" value={mapping.dateFormat} onChange={(e) => upd({ dateFormat: e.target.value as ColumnMapping["dateFormat"] })}>
+                  {DATE_FORMATS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </div>
-            )}
-          </div>
-
-          <details className="mt-5">
-            <summary className="cursor-pointer text-sm font-bold underline-offset-4 hover:underline">More options</summary>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="m-domain" className="mb-1.5 block text-sm font-semibold">This is about</label>
-                <select id="m-domain" className="field" value={mapping.domain} onChange={(e) => upd({ domain: e.target.value as Domain })}>
-                  {DOMAINS.map((d) => <option key={d} value={d}>{THEMES[d].name}</option>)}
-                </select>
-              </div>
-              <ColSelect id="m-time" label="Time column" value={mapping.time} headers={headers} optional onChange={(v) => upd({ time: v })} hint="Only if the time is in its own column." />
-              <div>
-                <label htmlFor="m-unit1" className="mb-1.5 block text-sm font-semibold">One row is a…</label>
-                <input id="m-unit1" className="field" value={mapping.unit.singular} maxLength={30} onChange={(e) => upd({ unit: { ...mapping.unit, singular: e.target.value } })} />
-              </div>
-              <div>
-                <label htmlFor="m-unit2" className="mb-1.5 block text-sm font-semibold">Many rows are…</label>
-                <input id="m-unit2" className="field" value={mapping.unit.plural} maxLength={30} onChange={(e) => upd({ unit: { ...mapping.unit, plural: e.target.value } })} />
-              </div>
+              <ColSelect id="m-label" label="Name of each row" value={mapping.label} headers={headers} onChange={(v) => v && upd({ label: v })} />
+              <ColSelect id="m-group" label="Group by" value={mapping.group} headers={headers} optional onChange={(v) => upd({ group: v })} />
+              <ColSelect id="m-amt" label="Amount or quantity" value={mapping.measure?.column} headers={headers} optional
+                onChange={(v) => upd({ measure: v ? { column: v, name: mapping.measure?.name ?? (mapping.domain === "spending" ? "spent" : "total"), unitLabel: mapping.measure?.unitLabel ?? "" } : undefined })} />
               {mapping.measure && (
-                <>
-                  <div>
-                    <label htmlFor="m-mname" className="mb-1.5 block text-sm font-semibold">What the amount measures</label>
-                    <input id="m-mname" className="field" value={mapping.measure.name} maxLength={30} onChange={(e) => upd({ measure: { ...mapping.measure!, name: e.target.value } })} />
-                  </div>
-                  <div>
-                    <label htmlFor="m-munit" className="mb-1.5 block text-sm font-semibold">Unit or currency symbol</label>
-                    <input id="m-munit" className="field" value={mapping.measure.unitLabel} maxLength={12} onChange={(e) => upd({ measure: { ...mapping.measure!, unitLabel: e.target.value } })} />
-                  </div>
-                </>
-              )}
-              <ColSelect id="m-rating" label="Rating column" value={mapping.rating?.column} headers={headers} optional
-                onChange={(v) => upd({ rating: v ? { column: v, max: mapping.rating?.max ?? 5 } : undefined })} />
-              {mapping.group && (
                 <div>
-                  <label htmlFor="m-gname" className="mb-1.5 block text-sm font-semibold">Group is called</label>
-                  <input id="m-gname" className="field" value={mapping.groupName ?? ""} maxLength={30} placeholder="e.g. merchants" onChange={(e) => upd({ groupName: e.target.value || undefined })} />
+                  <label htmlFor="m-sign" className="label">Amounts are stored as</label>
+                  <select id="m-sign" className="field" value={mapping.amountSign ?? "abs"} onChange={(e) => upd({ amountSign: e.target.value as ColumnMapping["amountSign"] })}>
+                    <option value="positive">Spending is a positive number</option>
+                    <option value="negative">Spending is a negative number</option>
+                    <option value="abs">Ignore the sign</option>
+                  </select>
                 </div>
               )}
             </div>
-          </details>
 
-          {parsed && parsed.rows.length > 0 && (
-            <div className="mt-6 overflow-x-auto rounded-2xl border border-white/15">
-              <table className="w-full min-w-[22rem] text-left text-sm">
-                <caption className="sr-only">Preview of the first rows as I will read them</caption>
-                <thead className="bg-white/8 text-xs uppercase tracking-wider text-[color:var(--color-muted)]">
-                  <tr><th scope="col" className="px-3 py-2">Date</th><th scope="col" className="px-3 py-2">Name</th><th scope="col" className="px-3 py-2 text-right">Amount</th></tr>
-                </thead>
-                <tbody>
-                  {parsed.rows.slice(0, 4).map((r, i) => (
-                    <tr key={i} className="border-t border-white/10">
-                      <td className="whitespace-nowrap px-3 py-2">{dayKey(r.date)}</td>
-                      <td className="max-w-[14rem] truncate px-3 py-2">{r.label}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{r.measure !== undefined && parsed.measure ? fmtMeasure(r.measure, parsed.measure) : "–"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {parsed && parsed.rows.length === 0 && (
-            <p className="mt-5 rounded-xl bg-red-500/15 px-4 py-3 text-sm text-red-100">With these settings I could not read a single row. Check the date column and the date format.</p>
-          )}
-        </section>
+            <details className="mt-5">
+              <summary className="link inline-flex min-h-11 cursor-pointer items-center text-sm">More options</summary>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="m-domain" className="label">This is about</label>
+                  <select id="m-domain" className="field" value={mapping.domain} onChange={(e) => upd({ domain: e.target.value as Domain })}>
+                    {DOMAINS.map((dm) => <option key={dm} value={dm}>{THEMES[dm].name}</option>)}
+                  </select>
+                </div>
+                <ColSelect id="m-time" label="Time column" value={mapping.time} headers={headers} optional onChange={(v) => upd({ time: v })} />
+                <div>
+                  <label htmlFor="m-unit1" className="label">One row is a…</label>
+                  <input id="m-unit1" className="field" value={mapping.unit.singular} maxLength={30} onChange={(e) => upd({ unit: { ...mapping.unit, singular: e.target.value } })} />
+                </div>
+                <div>
+                  <label htmlFor="m-unit2" className="label">Many rows are…</label>
+                  <input id="m-unit2" className="field" value={mapping.unit.plural} maxLength={30} onChange={(e) => upd({ unit: { ...mapping.unit, plural: e.target.value } })} />
+                </div>
+                {mapping.measure && (
+                  <>
+                    <div>
+                      <label htmlFor="m-mname" className="label">What the amount measures</label>
+                      <input id="m-mname" className="field" value={mapping.measure.name} maxLength={30} onChange={(e) => upd({ measure: { ...mapping.measure!, name: e.target.value } })} />
+                    </div>
+                    <div>
+                      <label htmlFor="m-munit" className="label">Unit or currency symbol</label>
+                      <input id="m-munit" className="field" value={mapping.measure.unitLabel} maxLength={12} onChange={(e) => upd({ measure: { ...mapping.measure!, unitLabel: e.target.value } })} />
+                    </div>
+                  </>
+                )}
+                <ColSelect id="m-rating" label="Rating column" value={mapping.rating?.column} headers={headers} optional
+                  onChange={(v) => upd({ rating: v ? { column: v, max: mapping.rating?.max ?? 5 } : undefined })} />
+                {mapping.group && (
+                  <div>
+                    <label htmlFor="m-gname" className="label">Group is called</label>
+                    <input id="m-gname" className="field" value={mapping.groupName ?? ""} maxLength={30} placeholder="e.g. merchants" onChange={(e) => upd({ groupName: e.target.value || undefined })} />
+                  </div>
+                )}
+              </div>
+            </details>
+
+            {parsed && parsed.rows.length > 0 && (
+              <div className="mt-6 overflow-x-auto rounded-lg border border-[#d8cfbd]">
+                <table className="w-full min-w-[17rem] text-left text-sm">
+                  <caption className="sr-only">Preview of the first rows as I will read them</caption>
+                  <thead className="bg-[#f3ecde] text-xs uppercase tracking-wider text-[color:var(--ink-2)]">
+                    <tr><th scope="col" className="px-3 py-2 font-medium">Date</th><th scope="col" className="px-3 py-2 font-medium">Name</th><th scope="col" className="px-3 py-2 text-right font-medium">Amount</th></tr>
+                  </thead>
+                  <tbody>
+                    {parsed.rows.slice(0, 4).map((r, i) => (
+                      <tr key={i} className="border-t border-[#e4dccb]">
+                        <td className="whitespace-nowrap px-3 py-2">{dayKey(r.date)}</td>
+                        <td className="max-w-[9rem] truncate sm:max-w-[14rem] px-3 py-2">{r.label}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{r.measure !== undefined && parsed.measure ? fmtMeasure(r.measure, parsed.measure) : "–"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {parsed && parsed.rows.length === 0 && (
+              <p className="notice notice-error mt-5">With these settings I could not read a single row. Check the date column and the date format.</p>
+            )}
+          </div>
+        </TornSheet>
       )}
 
       {parsed && parsed.rows.length > 0 && (
-        <section className="glass reveal mt-5 rounded-3xl p-5 sm:p-7" style={{ ["--d" as string]: 200 }} aria-labelledby="year-h">
-          <h2 id="year-h" className="font-display text-2xl font-extrabold">Which year?</h2>
-          <div className="mt-4 flex flex-wrap gap-2.5" role="group" aria-label="Year">
-            {years.slice(0, 8).map((y) => (
-              <button key={y.year} type="button" className="pill" aria-pressed={y.year === year} onClick={() => setYear(y.year)}>
-                {y.year} <span className="opacity-75">· {fmtInt(y.count)}</span>
+        <TornSheet as="section" className="reveal mt-6" style={{ ["--d" as string]: 200 }} seed={31} aria-labelledby="year-h">
+          <div className="px-5 pb-7 pt-3 sm:px-8">
+            <h2 id="year-h" className="font-display text-2xl font-normal">Which year?</h2>
+            <div className="mt-4 flex flex-wrap gap-3" role="group" aria-label="Year">
+              {years.slice(0, 8).map((y) => (
+                <button key={y.year} type="button" className="pill" aria-pressed={y.year === year} onClick={() => setYear(y.year)}>
+                  {y.year} <span className="opacity-80">· {fmtInt(y.count)}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-6">
+              <label htmlFor="deck-name" className="label">Your name (optional)</label>
+              <input id="deck-name" className="field sm:max-w-sm" value={name} maxLength={40} placeholder="Asha" onChange={(e) => setName(e.target.value)} autoComplete="given-name" />
+            </div>
+
+            <div role="alert">{error && <p className="notice notice-error mt-5">{error}</p>}</div>
+
+            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <button type="button" className="btn btn-primary" disabled={!canMake} onClick={make}>
+                Make my Wrapped
               </button>
-            ))}
+              <p className="flex items-center gap-2 text-[.82rem] muted">{Icon.lock} {fmtInt(yearCount)} {yearCount === 1 ? parsed.unit.singular : parsed.unit.plural}, summarised on your device</p>
+            </div>
           </div>
-
-          <div className="mt-6">
-            <label htmlFor="deck-name" className="mb-1.5 block text-sm font-semibold">Your name (optional)</label>
-            <input id="deck-name" className="field sm:max-w-sm" value={name} maxLength={40} placeholder="Shown as “Asha’s 2026 in Books”" onChange={(e) => setName(e.target.value)} autoComplete="given-name" />
-          </div>
-
-          <div role="alert">{error && <p className="mt-5 rounded-xl border border-red-300/40 bg-red-500/15 px-4 py-3 text-sm font-medium text-red-100">{error}</p>}</div>
-
-          <div className="mt-7 flex flex-wrap items-center gap-4">
-            <button type="button" className="btn btn-primary text-lg" disabled={!canMake} onClick={make}>
-              Make my Wrapped
-            </button>
-            <p className="flex items-center gap-2 text-sm text-[color:var(--color-muted)]">{Icon.lock} {fmtInt(yearCount)} {yearCount === 1 ? parsed.unit.singular : parsed.unit.plural} summarised on your device. Only the totals are sent.</p>
-          </div>
-        </section>
+        </TornSheet>
       )}
     </Page>
   );

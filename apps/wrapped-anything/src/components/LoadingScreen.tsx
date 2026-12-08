@@ -1,12 +1,18 @@
 import { useTitle } from "../lib/hooks";
+import { PaperBand } from "./Paper";
 
 export function LoadingScreen({ label = "Loading" }: { label?: string }) {
   useTitle(label);
   return (
-    <div className="fixed inset-0 grid place-items-center" role="status" aria-live="polite">
-      <div className="aurora" aria-hidden="true" />
-      <div className="skeleton h-[min(80dvh,860px)] w-[min(92vw,484px)] rounded-[28px]" aria-hidden="true" />
-      <p className="sr-only">{label}…</p>
+    <div className="page" role="status" aria-live="polite">
+      <PaperBand side="top" />
+      <div className="grid flex-1 place-items-center px-6 text-center">
+        <div>
+          <p className="wordmark foil pulse" style={{ animation: "pulse 1.8s ease-in-out infinite" }} aria-hidden="true">wrapped anything</p>
+          <p className="tagline">{label}…</p>
+        </div>
+      </div>
+      <PaperBand side="bottom" />
     </div>
   );
 }

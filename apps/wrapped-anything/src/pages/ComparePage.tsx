@@ -4,6 +4,7 @@ import type { CompareResponse, Deck } from "../../shared/api";
 import { ErrorScreen } from "../components/ErrorScreen";
 import { LoadingScreen } from "../components/LoadingScreen";
 import { Page } from "../components/Shell";
+import { PaperFill, TornSheet } from "../components/Paper";
 import { compareDecks, errorMessage, getDeleteKey } from "../lib/api";
 import { MONTH_NAMES } from "../lib/dates";
 import { fmtDec, fmtExtra, fmtInt, fmtMeasure } from "../lib/format";
@@ -78,75 +79,84 @@ export function ComparePage() {
   return (
     <Page>
       <div style={vars}>
-        <p className="reveal text-xs font-bold uppercase tracking-[.16em]" style={{ color: t.accent }}>{t.name} · {da.stats.year}{da.stats.year !== db.stats.year ? ` vs ${db.stats.year}` : ""} · head to head</p>
+        <p className="reveal eyebrow text-center">{t.name} · {da.stats.year}{da.stats.year !== db.stats.year ? ` vs ${db.stats.year}` : ""} · head to head</p>
 
-        <section className="reveal relative mt-4 overflow-hidden rounded-[2rem] p-7 sm:p-12" style={{ ...d(80), background: `linear-gradient(150deg, ${t.a}, ${t.b} 55%, ${t.c})` }} aria-labelledby="verdict-h">
-          <div className="deck-blob" style={{ width: "30rem", height: "30rem", right: "-8rem", top: "-10rem", background: `radial-gradient(circle, ${t.accent}55, transparent 68%)` }} aria-hidden="true" />
-          <div className="deck-grain" aria-hidden="true" />
-          <p className="relative text-xs font-bold uppercase tracking-[.18em]" style={{ color: t.accent }}>The verdict{verdict.fallback ? "" : " · by AI"}</p>
-          <h1 id="verdict-h" className="relative mt-3 max-w-3xl font-display text-[clamp(2.2rem,7vw,4.6rem)] font-extrabold leading-[1] tracking-[-.03em]">{verdict.headline}</h1>
-          <ul className="relative mt-6 grid max-w-3xl gap-3 text-lg leading-snug sm:text-xl">
-            {verdict.lines.map((l, i) => (
-              <li key={i} className="flex gap-3"><span className="mt-2.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: t.accent }} aria-hidden="true" /><span>{l}</span></li>
-            ))}
-          </ul>
+        <section className="reveal relative mt-5 overflow-hidden rounded-[4px] p-3 shadow-[0_1px_2px_rgba(60,38,15,.3),0_14px_24px_-12px_rgba(60,38,15,.4)] sm:p-6" style={{ ...d(80), containerType: "inline-size" }} aria-labelledby="verdict-h">
+          <PaperFill id={t.paper} tile={26} />
+          <TornSheet seed={3}>
+            <div className="px-5 pb-8 pt-3 sm:px-12 sm:pb-10">
+              <p className="eyebrow">The verdict{verdict.fallback ? "" : " · by AI"}</p>
+              <h1 id="verdict-h" className="mt-3 max-w-3xl font-display text-[clamp(2rem,6.4vw,4.2rem)] font-light leading-[1.04] tracking-[-.015em]">{verdict.headline}</h1>
+              <hr className="rule mt-5" />
+              <ul className="mt-5 grid max-w-3xl gap-3 text-lg leading-snug sm:text-xl">
+                {verdict.lines.map((l, i) => (
+                  <li key={i} className="flex gap-3"><span className="mt-[.6em] h-2 w-2 shrink-0 rotate-45" style={{ background: t.pop }} aria-hidden="true" /><span>{l}</span></li>
+                ))}
+              </ul>
+            </div>
+          </TornSheet>
         </section>
 
-        <section className="mt-8 grid gap-4 md:grid-cols-2" aria-label="The two decks">
+        <section className="mt-8 grid gap-5 md:grid-cols-2" aria-label="The two decks">
           {[[da, na, "a"], [db, nb, "b"]].map(([deck, nm, side]) => {
             const dk = deck as Deck;
-            const win = (side === "a" ? scoreA > scoreB : scoreB > scoreA);
+            const score = side === "a" ? scoreA : scoreB;
+            const win = side === "a" ? scoreA > scoreB : scoreB > scoreA;
             return (
-              <article key={dk.slug} className="glass reveal flex flex-col rounded-3xl p-6" style={d(160)}>
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="font-display text-3xl font-extrabold tracking-tight">{String(nm)}</h2>
-                  <span className="rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider" style={{ background: win ? t.accent : "rgba(255,255,255,.12)", color: win ? "#12082e" : "#fff" }}>
-                    {side === "a" ? scoreA : scoreB} {side === "a" ? (scoreA === 1 ? "win" : "wins") : (scoreB === 1 ? "win" : "wins")}
-                  </span>
+              <TornSheet as="article" key={dk.slug} className="reveal" style={d(160)} seed={side === "a" ? 14 : 27}>
+                <div className="flex flex-col px-5 pb-6 pt-3 sm:px-7">
+                  <div className="flex items-center justify-between gap-3">
+                    <h2 className="font-display text-3xl font-normal tracking-tight">{String(nm)}</h2>
+                    <span className="rounded-full px-3.5 py-1.5 text-xs font-medium uppercase tracking-[.16em]" style={{ background: win ? t.accent : "transparent", color: win ? "#fff" : "var(--ink)", border: win ? "1.5px solid transparent" : "1.5px solid var(--ink)" }}>
+                      {score} {score === 1 ? "win" : "wins"}
+                    </span>
+                  </div>
+                  <p className="mt-4 font-display text-xl font-medium" style={{ color: side === "a" ? t.accent : "var(--gold-ink)" }}>{dk.story.persona.name}</p>
+                  <p className="mt-1 muted">{dk.story.persona.line}</p>
+                  <Link to={`/w/${dk.slug}`} className="link mt-2 inline-flex min-h-11 w-fit items-center gap-2">Watch {String(nm) === "You" ? "your" : "their"} deck &rarr;</Link>
                 </div>
-                <p className="mt-4 font-display text-xl font-bold" style={{ color: t.pop }}>{dk.story.persona.name}</p>
-                <p className="mt-1 text-[color:var(--color-muted)]">{dk.story.persona.line}</p>
-                <Link to={`/w/${dk.slug}`} className="mt-3 inline-flex min-h-11 w-fit items-center gap-2 font-bold underline decoration-2 underline-offset-4">Watch {String(nm) === "You" ? "your" : "their"} deck &rarr;</Link>
-              </article>
+              </TornSheet>
             );
           })}
         </section>
 
-        <section className="glass reveal mt-6 rounded-3xl p-4 sm:p-8" style={d(240)} aria-labelledby="duel-h">
-          <h2 id="duel-h" className="sr-only">Stat duel</h2>
-          <div className="mb-4 grid grid-cols-[1fr_auto_1fr] items-end gap-3 text-sm font-bold uppercase tracking-wider">
-            <span className="truncate" style={{ color: t.accent }}>{na}</span><span aria-hidden="true" className="opacity-60">vs</span><span className="truncate text-right" style={{ color: t.pop }}>{nb}</span>
+        <TornSheet as="section" className="reveal mt-7" style={d(240)} seed={19} aria-labelledby="duel-h">
+          <div className="px-4 pb-6 pt-3 sm:px-9">
+            <h2 id="duel-h" className="sr-only">Stat duel</h2>
+            <div className="mb-2 grid grid-cols-[1fr_auto_1fr] items-end gap-3 text-sm font-medium uppercase tracking-[.16em]">
+              <span className="truncate" style={{ color: t.accent }}>{na}</span><span aria-hidden="true" className="muted">vs</span><span className="truncate text-right" style={{ color: "var(--gold-ink)" }}>{nb}</span>
+            </div>
+            <ul className="divide-y divide-[#e4dccb]">
+              {rows.map((r, i) => {
+                const max = Math.max(1e-9, r.av ?? 0, r.bv ?? 0);
+                const wa = r.winner === "a", wb = r.winner === "b";
+                return (
+                  <li key={r.key} className="reveal py-4" style={d(300 + i * 50)}>
+                    <p className="mb-2 text-center text-xs font-medium uppercase tracking-[.2em] muted">{r.label}</p>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="min-w-0">
+                        <p className={`font-display text-xl leading-tight [overflow-wrap:anywhere] sm:text-3xl ${wa ? "font-medium" : "font-light"}`}>
+                          {r.a}{wa && <span className="ml-2 align-middle text-xs" style={{ color: t.accent }}><span className="sr-only">ahead</span><span aria-hidden="true">▲</span></span>}
+                        </p>
+                        {r.av !== undefined && <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#eee7d8]"><div className="hbar h-full" style={{ ...d(400 + i * 50), width: `${(r.av / max) * 100}%`, background: wa ? t.accent : "#b9ad99" }} /></div>}
+                      </div>
+                      <div className="min-w-0 text-right">
+                        <p className={`font-display text-xl leading-tight [overflow-wrap:anywhere] sm:text-3xl ${wb ? "font-medium" : "font-light"}`}>
+                          {wb && <span className="mr-2 align-middle text-xs" style={{ color: "var(--gold-ink)" }}><span className="sr-only">ahead</span><span aria-hidden="true">▲</span></span>}{r.b}
+                        </p>
+                        {r.bv !== undefined && <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#eee7d8]"><div className="ml-auto h-full rounded-full" style={{ width: `${(r.bv / max) * 100}%`, background: wb ? "#85580e" : "#b9ad99", transformOrigin: "right", animation: "growX .9s cubic-bezier(.2,.8,.2,1) both", animationDelay: `${400 + i * 50}ms` }} /></div>}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
-          <ul className="divide-y divide-white/10">
-            {rows.map((r, i) => {
-              const max = Math.max(1e-9, r.av ?? 0, r.bv ?? 0);
-              const wa = r.winner === "a", wb = r.winner === "b";
-              return (
-                <li key={r.key} className="reveal py-4" style={d(300 + i * 50)}>
-                  <p className="mb-2 text-center text-xs font-bold uppercase tracking-[.14em] text-[color:var(--color-muted)]">{r.label}</p>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="min-w-0">
-                      <p className="font-display text-xl font-extrabold leading-tight [overflow-wrap:anywhere] sm:text-3xl" style={{ color: wa ? t.accent : "#fff" }}>
-                        {r.a}{wa && <span className="ml-2 align-middle text-xs font-bold uppercase tracking-wider"><span className="sr-only">ahead</span><span aria-hidden="true">▲</span></span>}
-                      </p>
-                      {r.av !== undefined && <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-white/10"><div className="hbar h-full" style={{ ...d(400 + i * 50), width: `${(r.av / max) * 100}%`, background: wa ? t.accent : "rgba(255,255,255,.55)", marginLeft: 0 }} /></div>}
-                    </div>
-                    <div className="min-w-0 text-right">
-                      <p className="font-display text-xl font-extrabold leading-tight [overflow-wrap:anywhere] sm:text-3xl" style={{ color: wb ? t.pop : "#fff" }}>
-                        {wb && <span className="mr-2 align-middle text-xs font-bold uppercase tracking-wider"><span className="sr-only">ahead</span><span aria-hidden="true">▲</span></span>}{r.b}
-                      </p>
-                      {r.bv !== undefined && <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full ml-auto" style={{ width: `${(r.bv / max) * 100}%`, background: wb ? t.pop : "rgba(255,255,255,.55)", transformOrigin: "right", animation: "growX .9s cubic-bezier(.2,.8,.2,1) both", animationDelay: `${400 + i * 50}ms` }} /></div>}
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        </TornSheet>
 
-        <div className="mt-8 flex flex-wrap items-center gap-3">
-          <button type="button" className="btn btn-primary" onClick={copy}>{copied ? "Link copied" : "Copy this comparison link"}</button>
-          <Link to="/" className="btn btn-ghost">Make another Wrapped</Link>
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <button type="button" className="btn btn-primary" onClick={copy}>{copied ? "Link copied" : "Copy link"}</button>
+          <Link to="/" className="btn btn-ghost">Make another</Link>
           <span role="status" className="sr-only">{copied ? "Link copied to your clipboard" : ""}</span>
         </div>
       </div>

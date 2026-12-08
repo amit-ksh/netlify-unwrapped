@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Domain } from "../../shared/api";
 import { useReducedMotion, useTitle } from "../lib/hooks";
 import { THEMES } from "../lib/themes";
+import { PaperFill, TornSheet } from "./Paper";
 
 export function MakingScreen({ domain, plural }: { domain: Domain; plural: string }) {
   useTitle("Making your Wrapped");
@@ -10,10 +11,9 @@ export function MakingScreen({ domain, plural }: { domain: Domain; plural: strin
   const lines = [
     `Counting your ${plural}…`,
     "Hunting for your longest streak…",
-    "Finding the day you went all in…",
-    "Asking the AI to name your persona…",
+    "Finding your busiest day…",
+    "Naming your persona…",
     "Double-checking every number…",
-    "Teaching it to be funny (but kind)…",
     "Polishing the cards…",
   ];
   const [i, setI] = useState(0);
@@ -23,22 +23,22 @@ export function MakingScreen({ domain, plural }: { domain: Domain; plural: strin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <div className="fixed inset-0 grid place-items-center overflow-hidden px-6 text-center text-white" style={{ background: `linear-gradient(160deg, ${t.a}, ${t.b} 55%, ${t.c})` }}>
-      <div className="deck-blob" style={{ width: "60vmax", height: "60vmax", left: "-20vmax", top: "-15vmax", background: `radial-gradient(circle, ${t.accent}55, transparent 65%)`, animationDuration: "9s" }} aria-hidden="true" />
-      <div className="deck-blob" style={{ width: "50vmax", height: "50vmax", right: "-18vmax", bottom: "-14vmax", background: `radial-gradient(circle, ${t.pop}55, transparent 65%)`, animationDuration: "11s" }} aria-hidden="true" />
-      <div className="deck-grain" aria-hidden="true" />
-      <div className="relative max-w-md" role="status" aria-live="polite">
-        <div className="mx-auto mb-10 grid h-32 w-32 place-items-center" aria-hidden="true">
-          <svg viewBox="0 0 120 120" className="h-full w-full" style={reduced ? undefined : { animation: "spin 6s linear infinite" }}>
-            {Array.from({ length: 24 }, (_, k) => (
-              <rect key={k} x="57" y="4" width="6" height={k % 3 === 0 ? 24 : 14} rx="3" fill={k % 2 ? t.accent : t.pop} transform={`rotate(${k * 15} 60 60)`} opacity={0.35 + (k / 24) * 0.65} />
-            ))}
-          </svg>
+    <div className="fixed inset-0 grid place-items-center overflow-hidden px-5" style={{ containerType: "size" }}>
+      <PaperFill id={t.paper} tile={22} />
+      <TornSheet className="w-full max-w-md" seed={5}>
+        <div className="px-6 pb-10 pt-6 text-center" role="status" aria-live="polite">
+          <div className="mx-auto mb-6 grid h-24 w-24 place-items-center" aria-hidden="true">
+            <svg viewBox="0 0 120 120" className="h-full w-full" style={reduced ? undefined : { animation: "spin 7s linear infinite" }}>
+              <defs><linearGradient id="mk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7a5210" /><stop offset=".5" stopColor="#c9983a" /><stop offset="1" stopColor="#8a5a10" /></linearGradient></defs>
+              {Array.from({ length: 16 }, (_, k) => (
+                <rect key={k} x="57.5" y="6" width="5" height={k % 2 ? 14 : 22} rx="2.5" fill="url(#mk)" transform={`rotate(${k * 22.5} 60 60)`} opacity={0.3 + (k / 16) * 0.7} />
+              ))}
+            </svg>
+          </div>
+          <h1 className="foil-flat font-display text-[2rem] font-light leading-tight sm:text-4xl">making your wrapped</h1>
+          <p key={i} className="mt-4 min-h-[1.6em] text-lg muted" style={reduced ? undefined : { animation: "rise .5s ease both" }}>{lines[i]}</p>
         </div>
-        <h1 className="font-display text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl">Making your {t.name === "Anything" ? "Wrapped" : t.name + " Wrapped"}</h1>
-        <p key={i} className="mt-5 text-xl font-medium text-white/90" style={reduced ? undefined : { animation: "rise .5s ease both" }}>{lines[i]}</p>
-        <p className="mt-8 text-sm text-white/75">This takes a few seconds. Please keep this tab open.</p>
-      </div>
+      </TornSheet>
     </div>
   );
 }
